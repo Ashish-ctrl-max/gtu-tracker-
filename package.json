@@ -1,0 +1,19 @@
+{
+  "name": "gtu-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GTU Tracker Android wrapper and web app",
+  "scripts": {
+    "copy:web": "node scripts/copy-web.mjs",
+    "android:init": "npm run copy:web && cap add android",
+    "android:sync": "npm run copy:web && cap sync android",
+    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

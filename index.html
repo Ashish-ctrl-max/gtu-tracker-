@@ -1,32 +1,34 @@
-```html
 <!DOCTYPE html>
 <html lang="en" class="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>GTU College Tracker</title>
+  <script src="./supabase-config.js"></script>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-          },
-          colors: {
-            brand: {
-              50: '#eef2ff',
-              100: '#e0e7ff',
-              500: '#6366f1',
-              600: '#4f46e5',
-              700: '#4338ca',
+    if (typeof tailwind !== 'undefined') {
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            },
+            colors: {
+              brand: {
+                50: '#eef2ff',
+                100: '#e0e7ff',
+                500: '#6366f1',
+                600: '#4f46e5',
+                700: '#4338ca',
+              }
             }
           }
         }
-      }
-    };
+      };
+    }
   </script>
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -386,8 +388,8 @@
           <input id="subjectSyllabusUrlInput" type="url" placeholder="https://s3-ap-southeast-1.amazonaws.com/gtusitecirculars/..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
         <div>
-          <label class="block text-xs font-semibold mb-1">Or Upload Syllabus File (Optional, max ~600KB)</label>
-          <input id="subjectSyllabusFileInput" type="file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 dark:file:bg-indigo-950 dark:file:text-indigo-300 hover:file:bg-indigo-100" />
+          <label class="block text-xs font-semibold mb-1">Or Upload Syllabus PDF (Optional, max 20MB)</label>
+          <input id="subjectSyllabusFileInput" type="file" accept=".pdf,application/pdf" class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 dark:file:bg-indigo-950 dark:file:text-indigo-300 hover:file:bg-indigo-100" />
           <p id="uploadedFileStatus" class="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 hidden"></p>
         </div>
         <div class="flex justify-end gap-2 pt-2">
@@ -482,23 +484,21 @@
     </div>
   </div>
 
-  <!-- App Script (ES Module with Firebase Firestore + Fallback Demo Mode) -->
+  <!-- App Script (Supabase Realtime + on-device fallback) -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import {
-      getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot
-    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    const lucide = window.lucide || { createIcons() {} };
+    let createClient;
 
     // ---------------- Global State ----------------
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'gtu-college-tracker';
-    let db = null;
-    let auth = null;
+    const LOCAL_DATA_KEY = 'gtu_tracker_data_v1';
+    let supabase = null;
     let useCloud = false;
-    let currentUser = null;
     let pendingDeleteFn = null;
+    let pendingUploadedFile = null;
     let pendingUploadedDataUrl = null;
     let pendingUploadedFileName = null;
+    let pendingOperations = [];
+    let realtimeChannel = null;
 
     const todayStr = formatDateISO(new Date());
 
@@ -644,7 +644,9 @@
 
     function timeAgo(ts) {
       if (!ts) return 'just now';
-      const diff = Math.floor((Date.now() - ts) / 1000);
+      const timestamp = typeof ts === 'number' ? ts : Date.parse(ts);
+      if (!Number.isFinite(timestamp)) return 'just now';
+      const diff = Math.floor((Date.now() - timestamp) / 1000);
       if (diff < 60) return 'just now';
       if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
       if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
@@ -657,6 +659,17 @@
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+    }
+
+    function safeSyllabusUrl(value = '') {
+      if (typeof value !== 'string') return '';
+      if (value.startsWith('data:application/pdf;base64,')) return value;
+      try {
+        const url = new URL(value);
+        return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
+      } catch {
+        return '';
+      }
     }
 
     function currentAuthor() {
@@ -736,7 +749,7 @@
       localStorage.setItem('gtu_display_name', name);
       updateHeaderName();
       closeModal('nameModal');
-      showToast(`Signed in as ${name}`);
+      showToast('Display name saved');
     });
 
     // ---------------- Tab Navigation ----------------
@@ -761,122 +774,369 @@
       });
     });
 
-    // ---------------- Cloud Sync (Firebase Firestore) + Demo Fallback ----------------
+    // ---------------- Supabase Realtime + Local Outbox ----------------
     function setSyncStatus(mode) {
       const dot = document.getElementById('syncDot');
       const txt = document.getElementById('syncStatus');
       if (mode === 'cloud') {
         dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
         txt.textContent = 'Live Group Sync';
+      } else if (mode === 'error') {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        txt.textContent = 'Sync error';
       } else {
         dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-        txt.textContent = 'Demo Mode (Local)';
+        txt.textContent = 'Offline (saved on device)';
       }
     }
 
-    async function initStorage() {
-      try {
-        if (typeof __firebase_config === 'undefined') throw new Error('No firebase config');
-        const firebaseConfig = JSON.parse(__firebase_config);
-        const app = initializeApp(firebaseConfig);
-        db = getFirestore(app);
-        auth = getAuth(app);
+    const STATE_TABLES = {
+      subjects: 'subjects',
+      notes: 'notes',
+      updates: 'updates',
+      calendar: 'events'
+    };
 
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-        currentUser = auth.currentUser;
-        if (!currentUser) throw new Error('Auth unavailable');
+    function toMillis(value) {
+      if (typeof value === 'number') return value;
+      const parsed = Date.parse(value);
+      return Number.isFinite(parsed) ? parsed : Date.now();
+    }
 
-        useCloud = true;
-        setSyncStatus('cloud');
-        attachListeners();
-      } catch (err) {
-        console.warn('Running in local demo mode:', err.message);
-        useCloud = false;
-        setSyncStatus('demo');
-        loadDemoData();
+    function toIsoTimestamp(value) {
+      return new Date(toMillis(value)).toISOString();
+    }
+
+    function fromSupabaseRow(table, row) {
+      if (table === 'subjects') {
+        return {
+          id: row.id,
+          name: row.name,
+          code: row.code,
+          credits: row.credits,
+          syllabusUrl: row.syllabus_url || '',
+          syllabusFileName: row.syllabus_file_name || '',
+          units: Array.isArray(row.units) ? row.units : [],
+          updatedBy: row.updated_by || 'Friend',
+          updatedAt: toMillis(row.updated_at)
+        };
       }
+      if (table === 'notes') {
+        return {
+          id: row.id,
+          title: row.title,
+          subjectCode: row.subject_code,
+          content: row.content,
+          updatedBy: row.updated_by || 'Friend',
+          updatedAt: toMillis(row.updated_at)
+        };
+      }
+      if (table === 'updates') {
+        return {
+          id: row.id,
+          message: row.message,
+          authorName: row.author_name || 'Friend',
+          timestamp: toMillis(row.created_at)
+        };
+      }
+      return {
+        id: row.id,
+        title: row.title,
+        date: row.date,
+        category: row.category,
+        addedBy: row.added_by || 'Friend'
+      };
+    }
+
+    function toSupabaseRow(table, row) {
+      if (table === 'subjects') {
+        return {
+          id: row.id,
+          name: row.name,
+          code: row.code,
+          credits: row.credits,
+          syllabus_url: row.syllabusUrl || '',
+          syllabus_file_name: row.syllabusFileName || '',
+          units: row.units || [],
+          updated_by: row.updatedBy || 'Friend',
+          updated_at: toIsoTimestamp(row.updatedAt)
+        };
+      }
+      if (table === 'notes') {
+        return {
+          id: row.id,
+          title: row.title,
+          subject_code: row.subjectCode,
+          content: row.content,
+          updated_by: row.updatedBy || 'Friend',
+          updated_at: toIsoTimestamp(row.updatedAt)
+        };
+      }
+      if (table === 'updates') {
+        return {
+          id: row.id,
+          message: row.message,
+          author_name: row.authorName || 'Friend',
+          created_at: toIsoTimestamp(row.timestamp)
+        };
+      }
+      return {
+        id: row.id,
+        title: row.title,
+        date: row.date,
+        category: row.category,
+        added_by: row.addedBy || 'Friend'
+      };
     }
 
     function loadDemoData() {
-      state.subjects = structuredClone(DEMO_SUBJECTS);
-      state.updates = structuredClone(DEMO_UPDATES);
-      state.notes = structuredClone(DEMO_NOTES);
-      state.events = structuredClone(DEMO_EVENTS);
+      let savedData = null;
+      try {
+        const stored = localStorage.getItem(LOCAL_DATA_KEY);
+        if (stored) savedData = JSON.parse(stored);
+      } catch (err) {
+        console.error('Could not load saved app data:', err);
+        showToast('Saved data could not be loaded');
+      }
+
+      state.subjects = Array.isArray(savedData?.subjects) ? savedData.subjects : structuredClone(DEMO_SUBJECTS);
+      state.updates = Array.isArray(savedData?.updates) ? savedData.updates : structuredClone(DEMO_UPDATES);
+      state.notes = Array.isArray(savedData?.notes) ? savedData.notes : structuredClone(DEMO_NOTES);
+      state.events = Array.isArray(savedData?.events) ? savedData.events : structuredClone(DEMO_EVENTS);
+      pendingOperations = Array.isArray(savedData?.pendingOperations) ? savedData.pendingOperations : [];
+      if (!savedData) saveLocalData();
       renderAll();
     }
 
-    function colRef(name) {
-      return collection(db, 'artifacts', appId, 'public', 'data', name);
+    function saveLocalData() {
+      try {
+        localStorage.setItem(LOCAL_DATA_KEY, JSON.stringify({
+          subjects: state.subjects,
+          updates: state.updates,
+          notes: state.notes,
+          events: state.events,
+          pendingOperations
+        }));
+      } catch (err) {
+        console.error('Could not save app data on this device:', err);
+        setSyncStatus('error');
+        showToast('Could not save on this device');
+        throw err;
+      }
     }
 
-    function docRef(name, id) {
-      return doc(db, 'artifacts', appId, 'public', 'data', name, id);
+    function blobFromDataUrl(dataUrl) {
+      const [metadata, contents] = dataUrl.split(',');
+      const mimeType = metadata.match(/^data:([^;]+)/)?.[1] || 'application/pdf';
+      const binary = atob(contents);
+      const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+      return new Blob([bytes], { type: mimeType });
     }
 
-    function attachListeners() {
-      // Subjects
-      onSnapshot(colRef('subjects'), (snap) => {
-        if (snap.empty && state.subjects.length === 0) {
-          // Seed initial demo subjects once so the group has a clean start
-          DEMO_SUBJECTS.forEach(s => {
-            const { id, ...data } = s;
-            setDoc(docRef('subjects', id), data).catch(() => {});
-          });
-          return;
-        }
-        state.subjects = snap.docs
-          .map(d => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-        renderSubjects();
-      }, (err) => console.error('Subjects sync error:', err));
-
-      // Updates
-      onSnapshot(colRef('updates'), (snap) => {
-        if (snap.empty && state.updates.length === 0) {
-          DEMO_UPDATES.forEach(u => {
-            const { id, ...data } = u;
-            setDoc(docRef('updates', id), data).catch(() => {});
-          });
-          return;
-        }
-        state.updates = snap.docs
-          .map(d => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-        renderUpdates();
-      }, (err) => console.error('Updates sync error:', err));
-
-      // Notes
-      onSnapshot(colRef('notes'), (snap) => {
-        if (snap.empty && state.notes.length === 0) {
-          DEMO_NOTES.forEach(n => {
-            const { id, ...data } = n;
-            setDoc(docRef('notes', id), data).catch(() => {});
-          });
-          return;
-        }
-        state.notes = snap.docs
-          .map(d => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-        renderNotes();
-      }, (err) => console.error('Notes sync error:', err));
-
-      // Calendar Events
-      onSnapshot(colRef('calendar'), (snap) => {
-        if (snap.empty && state.events.length === 0) {
-          DEMO_EVENTS.forEach(ev => {
-            const { id, ...data } = ev;
-            setDoc(docRef('calendar', id), data).catch(() => {});
-          });
-          return;
-        }
-        state.events = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        renderCalendar();
-      }, (err) => console.error('Calendar sync error:', err));
+    async function uploadSyllabusFile(file, subjectId, fileName) {
+      const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const path = `${subjectId}/${safeName}`;
+      const { data, error } = await supabase.storage
+        .from('syllabus-files')
+        .upload(path, file, { contentType: 'application/pdf', upsert: true });
+      if (error) throw error;
+      const { data: publicUrlData } = supabase.storage.from('syllabus-files').getPublicUrl(data.path);
+      return { url: publicUrlData.publicUrl, fileName };
     }
+
+    async function applyPendingOperation(operation) {
+      if (operation.type === 'delete') {
+        const { error } = await supabase.from(operation.table).delete().eq('id', operation.record.id);
+        if (error) throw error;
+        return;
+      }
+
+      let record = operation.record;
+      if (operation.table === 'subjects' && record.syllabusUrl?.startsWith('data:')) {
+        const file = blobFromDataUrl(record.syllabusUrl);
+        const uploaded = await uploadSyllabusFile(file, record.id, record.syllabusFileName || 'syllabus.pdf');
+        record = { ...record, syllabusUrl: uploaded.url, syllabusFileName: uploaded.fileName };
+        operation.record = record;
+        const subjectIndex = state.subjects.findIndex(subject => subject.id === record.id);
+        if (subjectIndex !== -1) state.subjects[subjectIndex] = record;
+        saveLocalData();
+      }
+
+      const { error } = await supabase.from(operation.table).upsert(toSupabaseRow(operation.table, record), { onConflict: 'id' });
+      if (error) throw error;
+    }
+
+    async function flushPendingOperations() {
+      if (!supabase || !navigator.onLine) {
+        useCloud = false;
+        setSyncStatus('local');
+        return false;
+      }
+
+      try {
+        while (pendingOperations.length > 0) {
+          await applyPendingOperation(pendingOperations[0]);
+          pendingOperations.shift();
+          saveLocalData();
+        }
+        useCloud = true;
+        setSyncStatus('cloud');
+        return true;
+      } catch (err) {
+        console.warn('Cloud sync deferred; changes remain saved on this device:', err);
+        useCloud = false;
+        setSyncStatus('local');
+        return false;
+      }
+    }
+
+    async function queueMutation(table, type, record) {
+      pendingOperations.push({
+        operationId: crypto.randomUUID(),
+        table,
+        type,
+        record: structuredClone(record)
+      });
+      saveLocalData();
+      if (useCloud) await flushPendingOperations();
+    }
+
+    function stateListFor(table) {
+      return state[STATE_TABLES[table]];
+    }
+
+    function renderTable(table) {
+      if (table === 'subjects') renderSubjects();
+      else if (table === 'notes') renderNotes();
+      else if (table === 'updates') renderUpdates();
+      else renderCalendar();
+    }
+
+    function applyRealtimeChange(table, payload) {
+      const id = payload.eventType === 'DELETE' ? payload.old?.id : payload.new?.id;
+      if (!id) return;
+      if (pendingOperations.some(operation => operation.table === table && operation.record.id === id)) return;
+
+      const items = stateListFor(table);
+      if (payload.eventType === 'DELETE') {
+        const index = items.findIndex(item => item.id === id);
+        if (index !== -1) items.splice(index, 1);
+      } else {
+        const record = fromSupabaseRow(table, payload.new);
+        const index = items.findIndex(item => item.id === id);
+        if (index === -1) items.push(record);
+        else items[index] = record;
+      }
+      if (table === 'subjects' || table === 'notes') items.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      if (table === 'updates') items.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      saveLocalData();
+      renderTable(table);
+    }
+
+    async function subscribeToRealtime() {
+      const channel = supabase.channel('gtu-tracker-public-changes');
+      Object.keys(STATE_TABLES).forEach(table => {
+        channel.on('postgres_changes', { event: '*', schema: 'public', table }, payload => applyRealtimeChange(table, payload));
+      });
+      realtimeChannel = channel;
+
+      await new Promise((resolve, reject) => {
+        let subscribed = false;
+        channel.subscribe((status, err) => {
+          if (status === 'SUBSCRIBED') {
+            subscribed = true;
+            resolve();
+          } else if (!subscribed && ['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {
+            reject(err || new Error(`Realtime subscription ${status.toLowerCase()}`));
+          } else if (subscribed && ['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {
+            useCloud = false;
+            setSyncStatus('error');
+            console.error('Supabase Realtime connection lost:', err || status);
+          }
+        });
+      });
+    }
+
+    async function loadCloudData() {
+      for (const table of Object.keys(STATE_TABLES)) {
+        const { data, error } = await supabase.from(table).select('*');
+        if (error) throw error;
+
+        if (data.length === 0) {
+          stateListFor(table).forEach(record => {
+            pendingOperations.push({
+              operationId: crypto.randomUUID(),
+              table,
+              type: 'upsert',
+              record: structuredClone(record)
+            });
+          });
+        } else {
+          state[STATE_TABLES[table]] = data.map(row => fromSupabaseRow(table, row));
+        }
+      }
+
+      saveLocalData();
+      state.subjects.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      state.notes.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      state.updates.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      if (pendingOperations.length > 0 && !await flushPendingOperations()) {
+        throw new Error('Pending local changes could not be uploaded');
+      }
+      renderAll();
+    }
+
+    async function initStorage() {
+      loadDemoData();
+      try {
+        const config = window.SUPABASE_CONFIG;
+        if (!config?.url?.startsWith('https://') || !config?.anonKey || config.anonKey.includes('YOUR_')) {
+          throw new Error('Supabase is not configured');
+        }
+        ({ createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm'));
+        supabase = createClient(config.url, config.anonKey, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+        });
+        await subscribeToRealtime();
+        if (pendingOperations.length > 0 && !await flushPendingOperations()) {
+          throw new Error('Pending local changes could not be uploaded');
+        }
+        await loadCloudData();
+        useCloud = true;
+        setSyncStatus('cloud');
+      } catch (err) {
+        console.warn('Using on-device storage:', err.message);
+        useCloud = false;
+        setSyncStatus('local');
+      }
+    }
+
+    async function reconnectStorage() {
+      if (!supabase) {
+        await initStorage();
+        return;
+      }
+      try {
+        if (realtimeChannel) await supabase.removeChannel(realtimeChannel);
+        await subscribeToRealtime();
+        if (!await flushPendingOperations()) return;
+        await loadCloudData();
+        useCloud = true;
+        setSyncStatus('cloud');
+      } catch (err) {
+        console.warn('Could not reconnect to Supabase:', err);
+        useCloud = false;
+        setSyncStatus('local');
+      }
+    }
+
+    window.addEventListener('offline', () => {
+      useCloud = false;
+      setSyncStatus('local');
+    });
+    window.addEventListener('online', () => {
+      void reconnectStorage();
+    });
 
     function renderAll() {
       renderSubjects();
@@ -918,8 +1178,9 @@
         const percent = units.length > 0 ? Math.round((completed / units.length) * 100) : 0;
         const isExpanded = state.expandedSubjectId === sub.id;
 
-        const syllabusLinkHtml = sub.syllabusUrl
-          ? `<a href="${escapeHtml(sub.syllabusUrl)}" target="_blank" rel="noopener noreferrer" download="${escapeHtml(sub.syllabusFileName || '')}" class="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+        const syllabusHref = safeSyllabusUrl(sub.syllabusUrl);
+        const syllabusLinkHtml = syllabusHref
+          ? `<a href="${escapeHtml(syllabusHref)}" target="_blank" rel="noopener noreferrer" download="${escapeHtml(sub.syllabusFileName || '')}" class="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
               <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
               ${escapeHtml(sub.syllabusFileName || 'Open Syllabus PDF')}
             </a>`
@@ -1003,6 +1264,7 @@
     };
 
     window.openSubjectModal = (id = null) => {
+      pendingUploadedFile = null;
       pendingUploadedDataUrl = null;
       pendingUploadedFileName = null;
       const statusEl = document.getElementById('uploadedFileStatus');
@@ -1033,70 +1295,112 @@
       openModal('subjectModal');
     };
 
-    // Handle local syllabus file selection (stored as data URL if under ~600KB)
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error || new Error('Could not read the selected PDF'));
+        reader.readAsDataURL(file);
+      });
+    }
+
     document.getElementById('subjectSyllabusFileInput').addEventListener('change', (e) => {
       const file = e.target.files[0];
       const statusEl = document.getElementById('uploadedFileStatus');
       if (!file) return;
-      if (file.size > 650 * 1024) {
-        statusEl.textContent = 'File is over 650KB. Please paste a cloud/PDF link above instead.';
+      if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+        statusEl.textContent = 'Choose a PDF file.';
         statusEl.classList.remove('hidden');
         statusEl.classList.replace('text-emerald-600', 'text-rose-500');
         e.target.value = '';
         return;
       }
-      const reader = new FileReader();
-      reader.onload = () => {
-        pendingUploadedDataUrl = reader.result;
-        pendingUploadedFileName = file.name;
-        statusEl.textContent = `Ready to save: ${file.name}`;
+      if (file.size > 20 * 1024 * 1024) {
+        statusEl.textContent = 'PDF must be 20MB or smaller.';
         statusEl.classList.remove('hidden');
-        statusEl.classList.replace('text-rose-500', 'text-emerald-600');
-      };
-      reader.readAsDataURL(file);
+        statusEl.classList.replace('text-emerald-600', 'text-rose-500');
+        e.target.value = '';
+        return;
+      }
+      pendingUploadedFile = file;
+      pendingUploadedDataUrl = null;
+      pendingUploadedFileName = file.name;
+      statusEl.textContent = `Ready to upload: ${file.name}`;
+      statusEl.classList.remove('hidden');
+      statusEl.classList.replace('text-rose-500', 'text-emerald-600');
     });
 
     document.getElementById('subjectForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const id = document.getElementById('subjectIdInput').value;
+      const currentId = document.getElementById('subjectIdInput').value;
+      const isNew = !currentId;
+      const id = currentId || `s-${crypto.randomUUID()}`;
       const existing = id ? state.subjects.find(s => s.id === id) : null;
       const urlInput = document.getElementById('subjectSyllabusUrlInput').value.trim();
+      let syllabusUrl = urlInput || existing?.syllabusUrl || '';
+      let syllabusFileName = existing?.syllabusFileName || '';
+
+      if (pendingUploadedFile) {
+        if (useCloud) {
+          try {
+            const uploaded = await uploadSyllabusFile(pendingUploadedFile, id, pendingUploadedFile.name);
+            syllabusUrl = uploaded.url;
+            syllabusFileName = uploaded.fileName;
+          } catch (err) {
+            console.warn('Syllabus upload failed; keeping a local copy if it fits:', err);
+            useCloud = false;
+            setSyncStatus('local');
+          }
+        }
+        if (!useCloud) {
+          if (pendingUploadedFile.size > 650 * 1024) {
+            showToast('Offline PDF limit is 650KB; reconnect to upload it');
+            return;
+          }
+          try {
+            pendingUploadedDataUrl = await readFileAsDataUrl(pendingUploadedFile);
+            syllabusUrl = pendingUploadedDataUrl;
+            syllabusFileName = pendingUploadedFile.name;
+          } catch (err) {
+            console.error('Could not read syllabus PDF:', err);
+            showToast('Could not read the selected PDF');
+            return;
+          }
+        }
+      } else if (pendingUploadedDataUrl) {
+        syllabusUrl = pendingUploadedDataUrl;
+        syllabusFileName = pendingUploadedFileName || 'Syllabus PDF';
+      }
 
       const payload = {
         name: document.getElementById('subjectNameInput').value.trim(),
         code: document.getElementById('subjectCodeInput').value.trim(),
         credits: Number(document.getElementById('subjectCreditsInput').value) || 4,
-        syllabusUrl: pendingUploadedDataUrl || urlInput || '',
-        syllabusFileName: pendingUploadedDataUrl ? (pendingUploadedFileName || 'Syllabus File') : '',
+        syllabusUrl,
+        syllabusFileName,
         units: existing ? (existing.units || []) : [],
         updatedBy: currentAuthor(),
         updatedAt: Date.now()
       };
 
-      if (useCloud) {
-        if (id) await updateDoc(docRef('subjects', id), payload);
-        else await addDoc(colRef('subjects'), payload);
-      } else {
-        if (id) {
-          const idx = state.subjects.findIndex(s => s.id === id);
-          if (idx !== -1) state.subjects[idx] = { id, ...payload };
-        } else {
-          state.subjects.unshift({ id: 's-' + Date.now(), ...payload });
-        }
-        renderSubjects();
-      }
+      const subject = { id, ...payload };
+      const idx = state.subjects.findIndex(s => s.id === id);
+      if (idx === -1) state.subjects.unshift(subject);
+      else state.subjects[idx] = subject;
+      await queueMutation('subjects', 'upsert', subject);
+      renderSubjects();
       closeModal('subjectModal');
-      showToast(id ? 'Subject updated' : 'Subject added');
+      pendingUploadedFile = null;
+      pendingUploadedDataUrl = null;
+      showToast(isNew ? 'Subject added' : 'Subject updated');
     });
 
     window.confirmDeleteSubject = (id) => {
       const sub = state.subjects.find(s => s.id === id);
       askConfirm('Delete Subject', `Remove "${sub?.name || 'this subject'}" and its unit checklist for everyone?`, async () => {
-        if (useCloud) await deleteDoc(docRef('subjects', id));
-        else {
-          state.subjects = state.subjects.filter(s => s.id !== id);
-          renderSubjects();
-        }
+        state.subjects = state.subjects.filter(s => s.id !== id);
+        await queueMutation('subjects', 'delete', { id });
+        renderSubjects();
         showToast('Subject deleted');
       });
     };
@@ -1107,11 +1411,9 @@
       const updatedUnits = structuredClone(sub.units || []);
       updatedUnits[unitIdx].done = !updatedUnits[unitIdx].done;
       const patch = { units: updatedUnits, updatedBy: currentAuthor(), updatedAt: Date.now() };
-      if (useCloud) await updateDoc(docRef('subjects', subId), patch);
-      else {
-        Object.assign(sub, patch);
-        renderSubjects();
-      }
+      Object.assign(sub, patch);
+      await queueMutation('subjects', 'upsert', sub);
+      renderSubjects();
     };
 
     window.addUnit = async (e, subId) => {
@@ -1123,11 +1425,9 @@
       if (!sub) return;
       const updatedUnits = [...(sub.units || []), { title, done: false }];
       const patch = { units: updatedUnits, updatedBy: currentAuthor(), updatedAt: Date.now() };
-      if (useCloud) await updateDoc(docRef('subjects', subId), patch);
-      else {
-        Object.assign(sub, patch);
-        renderSubjects();
-      }
+      Object.assign(sub, patch);
+      await queueMutation('subjects', 'upsert', sub);
+      renderSubjects();
       showToast('Unit added');
     };
 
@@ -1138,11 +1438,9 @@
       askConfirm('Delete Unit', `Remove "${unitTitle}" from the checklist?`, async () => {
         const updatedUnits = (sub.units || []).filter((_, i) => i !== unitIdx);
         const patch = { units: updatedUnits, updatedBy: currentAuthor(), updatedAt: Date.now() };
-        if (useCloud) await updateDoc(docRef('subjects', subId), patch);
-        else {
-          Object.assign(sub, patch);
-          renderSubjects();
-        }
+        Object.assign(sub, patch);
+        await queueMutation('subjects', 'upsert', sub);
+        renderSubjects();
         showToast('Unit removed');
       });
     };
@@ -1173,23 +1471,19 @@
       const input = document.getElementById('updateMessageInput');
       const message = input.value.trim();
       if (!message) return;
-      const payload = { message, authorName: currentAuthor(), timestamp: Date.now() };
+      const payload = { id: `u-${crypto.randomUUID()}`, message, authorName: currentAuthor(), timestamp: Date.now() };
       input.value = '';
-      if (useCloud) await addDoc(colRef('updates'), payload);
-      else {
-        state.updates.unshift({ id: 'u-' + Date.now(), ...payload });
-        renderUpdates();
-      }
+      state.updates.unshift(payload);
+      await queueMutation('updates', 'upsert', payload);
+      renderUpdates();
       showToast('Update posted');
     });
 
     window.confirmDeleteUpdate = (id) => {
       askConfirm('Delete Update', 'Remove this announcement from the group board?', async () => {
-        if (useCloud) await deleteDoc(docRef('updates', id));
-        else {
-          state.updates = state.updates.filter(u => u.id !== id);
-          renderUpdates();
-        }
+        state.updates = state.updates.filter(u => u.id !== id);
+        await queueMutation('updates', 'delete', { id });
+        renderUpdates();
         showToast('Update deleted');
       });
     };
@@ -1255,38 +1549,32 @@
 
     document.getElementById('noteForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const id = document.getElementById('noteIdInput').value;
+      const currentId = document.getElementById('noteIdInput').value;
+      const isNew = !currentId;
+      const id = currentId || `n-${crypto.randomUUID()}`;
       const payload = {
+        id,
         title: document.getElementById('noteTitleInput').value.trim(),
         subjectCode: document.getElementById('noteSubjectCodeInput').value.trim(),
         content: document.getElementById('noteContentInput').value.trim(),
         updatedBy: currentAuthor(),
         updatedAt: Date.now()
       };
-      if (useCloud) {
-        if (id) await updateDoc(docRef('notes', id), payload);
-        else await addDoc(colRef('notes'), payload);
-      } else {
-        if (id) {
-          const idx = state.notes.findIndex(n => n.id === id);
-          if (idx !== -1) state.notes[idx] = { id, ...payload };
-        } else {
-          state.notes.unshift({ id: 'n-' + Date.now(), ...payload });
-        }
-        renderNotes();
-      }
+      const idx = state.notes.findIndex(n => n.id === id);
+      if (idx === -1) state.notes.unshift(payload);
+      else state.notes[idx] = payload;
+      await queueMutation('notes', 'upsert', payload);
+      renderNotes();
       closeModal('noteModal');
-      showToast(id ? 'Note updated' : 'Note created');
+      showToast(isNew ? 'Note created' : 'Note updated');
     });
 
     window.confirmDeleteNote = (id) => {
       const note = state.notes.find(n => n.id === id);
       askConfirm('Delete Note', `Delete "${note?.title || 'this note'}" for everyone in the group?`, async () => {
-        if (useCloud) await deleteDoc(docRef('notes', id));
-        else {
-          state.notes = state.notes.filter(n => n.id !== id);
-          renderNotes();
-        }
+        state.notes = state.notes.filter(n => n.id !== id);
+        await queueMutation('notes', 'delete', { id });
+        renderNotes();
         showToast('Note deleted');
       });
     };
@@ -1402,38 +1690,32 @@
 
     document.getElementById('eventForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const id = document.getElementById('eventIdInput').value;
+      const currentId = document.getElementById('eventIdInput').value;
+      const isNew = !currentId;
+      const id = currentId || `ev-${crypto.randomUUID()}`;
       const payload = {
+        id,
         title: document.getElementById('eventTitleInput').value.trim(),
         date: document.getElementById('eventDateInput').value,
         category: document.getElementById('eventCategoryInput').value,
         addedBy: currentAuthor()
       };
       state.selectedDate = payload.date;
-      if (useCloud) {
-        if (id) await updateDoc(docRef('calendar', id), payload);
-        else await addDoc(colRef('calendar'), payload);
-      } else {
-        if (id) {
-          const idx = state.events.findIndex(ev => ev.id === id);
-          if (idx !== -1) state.events[idx] = { id, ...payload };
-        } else {
-          state.events.push({ id: 'ev-' + Date.now(), ...payload });
-        }
-        renderCalendar();
-      }
+      const idx = state.events.findIndex(ev => ev.id === id);
+      if (idx === -1) state.events.push(payload);
+      else state.events[idx] = payload;
+      await queueMutation('calendar', 'upsert', payload);
+      renderCalendar();
       closeModal('eventModal');
-      showToast(id ? 'Event updated' : 'Event added');
+      showToast(isNew ? 'Event added' : 'Event updated');
     });
 
     window.confirmDeleteEvent = (id) => {
       const ev = state.events.find(e => e.id === id);
       askConfirm('Delete Event', `Remove "${ev?.title || 'this event'}" from the calendar?`, async () => {
-        if (useCloud) await deleteDoc(docRef('calendar', id));
-        else {
-          state.events = state.events.filter(e => e.id !== id);
-          renderCalendar();
-        }
+        state.events = state.events.filter(e => e.id !== id);
+        await queueMutation('calendar', 'delete', { id });
+        renderCalendar();
         showToast('Event deleted');
       });
     };
@@ -1448,4 +1730,3 @@
   </script>
 </body>
 </html>
-```
