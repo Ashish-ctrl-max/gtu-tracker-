@@ -1,0 +1,1451 @@
+```html
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GTU College Tracker</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    /* Smooth scrolling and mobile tap polish */
+    html, body {
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.95) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-modal {
+      animation: modalIn 0.18s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200 min-h-screen flex flex-col">
+
+  <!-- Top Sticky Header -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-3">
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-sm shrink-0">
+          <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base font-bold leading-tight tracking-tight truncate">GTU Tracker</h1>
+          <div class="flex items-center gap-1.5">
+            <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="syncStatus" class="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">Connecting...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Display Name Badge -->
+        <button id="editNameBtn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70 text-xs font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition active:scale-95">
+          <i data-lucide="user" class="w-3.5 h-3.5"></i>
+          <span id="headerDisplayName" class="max-w-[85px] truncate">Set Name</span>
+        </button>
+        <!-- Theme Toggle -->
+        <button id="themeToggleBtn" aria-label="Toggle theme" class="p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition active:scale-95">
+          <i id="themeIcon" data-lucide="moon" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 w-full max-w-lg mx-auto px-4 pt-4 pb-24">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-lg flex items-center gap-2 whitespace-nowrap">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 dark:text-emerald-600"></i>
+      <span id="toastText">Saved</span>
+    </div>
+
+    <!-- TAB 1: Subjects & Syllabus Manager -->
+    <section id="tab-subjects" class="tab-panel animate-fade-in space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold tracking-tight">Subjects & Syllabus</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Tap a subject to manage its unit checklist</p>
+        </div>
+        <button onclick="openSubjectModal()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition active:scale-95">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          Add Subject
+        </button>
+      </div>
+
+      <!-- Overall Progress Summary Card -->
+      <div id="overallProgressCard" class="rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-medium text-indigo-100">Semester Progress</span>
+          <span id="overallPercent" class="text-sm font-bold">0%</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-white/20 overflow-hidden">
+          <div id="overallProgressBar" class="h-full bg-white rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <p id="overallStatsText" class="text-[11px] text-indigo-100 mt-2">0 subjects • 0 / 0 units completed</p>
+      </div>
+
+      <!-- Subjects List -->
+      <div id="subjectsList" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 2: Shared Docs & Group Updates -->
+    <section id="tab-docs" class="tab-panel hidden animate-fade-in space-y-5">
+      <!-- Live Updates / Notice Board -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold tracking-tight">Group Updates</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Quick announcements for your circle</p>
+          </div>
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">Live Board</span>
+        </div>
+
+        <!-- Post Update Form -->
+        <form id="postUpdateForm" class="flex gap-2">
+          <input id="updateMessageInput" type="text" placeholder="Post a quick notice (e.g., Lab shifted to Room 204)..." required class="flex-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition active:scale-95 shrink-0 flex items-center gap-1">
+            <i data-lucide="send" class="w-4 h-4"></i>
+          </button>
+        </form>
+
+        <div id="updatesList" class="space-y-2 max-h-60 overflow-y-auto pr-0.5 no-scrollbar"></div>
+      </div>
+
+      <hr class="border-slate-200 dark:border-slate-800" />
+
+      <!-- Editable Shared Documents / Study Notes -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold tracking-tight">Shared Docs & Notes</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Viva questions, assignments & study notes</p>
+          </div>
+          <button onclick="openNoteModal()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition active:scale-95">
+            <i data-lucide="file-plus" class="w-4 h-4"></i>
+            New Note
+          </button>
+        </div>
+
+        <!-- Search/Filter Notes -->
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input id="notesSearchInput" type="text" placeholder="Filter by title or subject code..." class="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div id="notesList" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Academic Calendar -->
+    <section id="tab-calendar" class="tab-panel hidden animate-fade-in space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold tracking-tight">Academic Calendar</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Tap any date to view or add events</p>
+        </div>
+        <button onclick="openEventModal(state.selectedDate)" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition active:scale-95">
+          <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+          Add Event
+        </button>
+      </div>
+
+      <!-- Month Navigator & Calendar Card -->
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <button onclick="changeMonth(-1)" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+          </button>
+          <h3 id="calendarMonthLabel" class="text-sm font-bold"></h3>
+          <button onclick="changeMonth(1)" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i data-lucide="chevron-right" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Day headers -->
+        <div class="grid grid-cols-7 text-center text-[11px] font-semibold text-slate-400 dark:text-slate-500 mb-2">
+          <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+        </div>
+        <!-- Calendar Grid -->
+        <div id="calendarGrid" class="grid grid-cols-7 gap-1"></div>
+
+        <!-- Legend -->
+        <div class="flex flex-wrap items-center justify-center gap-3 mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Exam/Viva</span>
+          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Submission</span>
+          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-500"></span>Event</span>
+          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Holiday</span>
+        </div>
+      </div>
+
+      <!-- Selected Date Events -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 id="selectedDateLabel" class="text-sm font-bold">Events</h3>
+          <span id="selectedDateCount" class="text-[11px] font-medium text-slate-500 dark:text-slate-400"></span>
+        </div>
+        <div id="selectedDateEvents" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: GTU Hub & Official Updates -->
+    <section id="tab-gtu" class="tab-panel hidden animate-fade-in space-y-4">
+      <div>
+        <h2 class="text-lg font-bold tracking-tight">GTU Hub & Official Links</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400">One-tap access to official Gujarat Technological University portals</p>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3">
+        <a href="https://www.student.gtu.ac.in/" target="_blank" rel="noopener noreferrer" class="group flex items-center gap-3.5 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-indigo-400 dark:hover:border-indigo-600 transition active:scale-[0.99]">
+          <div class="w-11 h-11 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+            <i data-lucide="user-check" class="w-5 h-5"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h3 class="text-sm font-bold group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">GTU Student Portal</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 truncate">Enrollment, exam forms, grade history & profile</p>
+          </div>
+          <i data-lucide="external-link" class="w-4 h-4 text-slate-400 shrink-0"></i>
+        </a>
+
+        <a href="https://www.gtu.ac.in/circulars" target="_blank" rel="noopener noreferrer" class="group flex items-center gap-3.5 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-indigo-400 dark:hover:border-indigo-600 transition active:scale-[0.99]">
+          <div class="w-11 h-11 rounded-xl bg-rose-50 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+            <i data-lucide="bell-ring" class="w-5 h-5"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h3 class="text-sm font-bold group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">GTU Circulars / Notices</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 truncate">Latest official university updates & notifications</p>
+          </div>
+          <i data-lucide="external-link" class="w-4 h-4 text-slate-400 shrink-0"></i>
+        </a>
+
+        <a href="https://timetable.gtu.ac.in/" target="_blank" rel="noopener noreferrer" class="group flex items-center gap-3.5 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-indigo-400 dark:hover:border-indigo-600 transition active:scale-[0.99]">
+          <div class="w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-950/70 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <i data-lucide="calendar-clock" class="w-5 h-5"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h3 class="text-sm font-bold group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">Exam Timetable</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 truncate">Semester exam schedules & date sheets</p>
+          </div>
+          <i data-lucide="external-link" class="w-4 h-4 text-slate-400 shrink-0"></i>
+        </a>
+
+        <a href="https://gturesults.in/" target="_blank" rel="noopener noreferrer" class="group flex items-center gap-3.5 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-indigo-400 dark:hover:border-indigo-600 transition active:scale-[0.99]">
+          <div class="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <i data-lucide="award" class="w-5 h-5"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h3 class="text-sm font-bold group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">GTU Results</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 truncate">Check semester SPI, CPI & result declarations</p>
+          </div>
+          <i data-lucide="external-link" class="w-4 h-4 text-slate-400 shrink-0"></i>
+        </a>
+
+        <a href="https://lms-gtu.samarth.ac.in/" target="_blank" rel="noopener noreferrer" class="group flex items-center gap-3.5 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-indigo-400 dark:hover:border-indigo-600 transition active:scale-[0.99]">
+          <div class="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <i data-lucide="book-open-check" class="w-5 h-5"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h3 class="text-sm font-bold group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">GTU LMS / Samarth</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 truncate">Learning management system & e-content</p>
+          </div>
+          <i data-lucide="external-link" class="w-4 h-4 text-slate-400 shrink-0"></i>
+        </a>
+
+        <a href="https://www.gtu.ac.in/gtu-portals" target="_blank" rel="noopener noreferrer" class="group flex items-center gap-3.5 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-indigo-400 dark:hover:border-indigo-600 transition active:scale-[0.99]">
+          <div class="w-11 h-11 rounded-xl bg-violet-50 dark:bg-violet-950/70 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+            <i data-lucide="globe" class="w-5 h-5"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h3 class="text-sm font-bold group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">GTU Portals Directory</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 truncate">All official GTU websites in one directory</p>
+          </div>
+          <i data-lucide="external-link" class="w-4 h-4 text-slate-400 shrink-0"></i>
+        </a>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Fixed Bottom Navigation Bar -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-safe">
+    <div class="max-w-lg mx-auto grid grid-cols-4 px-2 py-1.5">
+      <button data-tab="subjects" class="nav-btn flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-indigo-600 dark:text-indigo-400 transition">
+        <i data-lucide="book-open" class="w-5 h-5"></i>
+        <span class="text-[11px] font-semibold">Subjects</span>
+      </button>
+      <button data-tab="docs" class="nav-btn flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition">
+        <i data-lucide="file-text" class="w-5 h-5"></i>
+        <span class="text-[11px] font-medium">Docs</span>
+      </button>
+      <button data-tab="calendar" class="nav-btn flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition">
+        <i data-lucide="calendar" class="w-5 h-5"></i>
+        <span class="text-[11px] font-medium">Calendar</span>
+      </button>
+      <button data-tab="gtu" class="nav-btn flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition">
+        <i data-lucide="external-link" class="w-5 h-5"></i>
+        <span class="text-[11px] font-medium">GTU Hub</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ================= MODALS ================= -->
+
+  <!-- Display Name Modal -->
+  <div id="nameModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-xl animate-modal">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+          <i data-lucide="smile" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold">Your Display Name</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">No login needed. Just tag your edits!</p>
+        </div>
+      </div>
+      <form id="nameForm" class="space-y-3">
+        <input id="displayNameInput" type="text" maxlength="24" placeholder="e.g., Ashish, Meet, Riya" required class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('nameModal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Save Name</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add / Edit Subject Modal -->
+  <div id="subjectModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-xl animate-modal max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="subjectModalTitle" class="text-base font-bold">Add Subject</h3>
+        <button onclick="closeModal('subjectModal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="subjectForm" class="space-y-3">
+        <input type="hidden" id="subjectIdInput" />
+        <div>
+          <label class="block text-xs font-semibold mb-1">Subject Name</label>
+          <input id="subjectNameInput" type="text" required placeholder="e.g., Basic Mechanical Engineering" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1">Subject Code</label>
+            <input id="subjectCodeInput" type="text" required placeholder="e.g., 3110006" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Credits</label>
+            <input id="subjectCreditsInput" type="number" min="1" max="10" required value="4" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Syllabus PDF Link (Optional)</label>
+          <input id="subjectSyllabusUrlInput" type="url" placeholder="https://s3-ap-southeast-1.amazonaws.com/gtusitecirculars/..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Or Upload Syllabus File (Optional, max ~600KB)</label>
+          <input id="subjectSyllabusFileInput" type="file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 dark:file:bg-indigo-950 dark:file:text-indigo-300 hover:file:bg-indigo-100" />
+          <p id="uploadedFileStatus" class="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 hidden"></p>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('subjectModal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Save Subject</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add / Edit Note Modal -->
+  <div id="noteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-xl animate-modal max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="noteModalTitle" class="text-base font-bold">New Shared Note</h3>
+        <button onclick="closeModal('noteModal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="noteForm" class="space-y-3">
+        <input type="hidden" id="noteIdInput" />
+        <div>
+          <label class="block text-xs font-semibold mb-1">Note Title</label>
+          <input id="noteTitleInput" type="text" required placeholder="e.g., Unit 2 Important Viva Questions" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Subject Code</label>
+          <input id="noteSubjectCodeInput" type="text" required placeholder="e.g., 3110006" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Content</label>
+          <textarea id="noteContentInput" rows="6" required placeholder="Write shared notes, links, formulas, or assignment hints..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('noteModal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Save Note</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add / Edit Calendar Event Modal -->
+  <div id="eventModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-xl animate-modal">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="eventModalTitle" class="text-base font-bold">Add Calendar Event</h3>
+        <button onclick="closeModal('eventModal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="eventForm" class="space-y-3">
+        <input type="hidden" id="eventIdInput" />
+        <div>
+          <label class="block text-xs font-semibold mb-1">Event Title</label>
+          <input id="eventTitleInput" type="text" required placeholder="e.g., BME Mid-Sem Exam" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Date</label>
+          <input id="eventDateInput" type="date" required class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Category</label>
+          <select id="eventCategoryInput" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="exam">Exam / Viva (Red)</option>
+            <option value="submission">Submission (Orange)</option>
+            <option value="event">College Event (Blue)</option>
+            <option value="holiday">Holiday (Green)</option>
+          </select>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('eventModal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Save Event</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirmation Dialog Modal (Never uses native confirm/alert) -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-xl animate-modal">
+      <div class="flex items-center gap-3 mb-2">
+        <div class="w-9 h-9 rounded-xl bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+        </div>
+        <h3 id="confirmTitle" class="text-sm font-bold">Confirm Delete</h3>
+      </div>
+      <p id="confirmMessage" class="text-xs text-slate-500 dark:text-slate-400 mb-4">Are you sure you want to delete this item?</p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('confirmModal')" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
+        <button id="confirmActionBtn" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- App Script (ES Module with Firebase Firestore + Fallback Demo Mode) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ---------------- Global State ----------------
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'gtu-college-tracker';
+    let db = null;
+    let auth = null;
+    let useCloud = false;
+    let currentUser = null;
+    let pendingDeleteFn = null;
+    let pendingUploadedDataUrl = null;
+    let pendingUploadedFileName = null;
+
+    const todayStr = formatDateISO(new Date());
+
+    window.state = {
+      displayName: localStorage.getItem('gtu_display_name') || '',
+      theme: localStorage.getItem('gtu_theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
+      activeTab: 'subjects',
+      expandedSubjectId: null,
+      subjects: [],
+      notes: [],
+      updates: [],
+      events: [],
+      calYear: new Date().getFullYear(),
+      calMonth: new Date().getMonth(),
+      selectedDate: todayStr,
+      noteSearch: ''
+    };
+
+    // Sample pre-populated GTU Mechanical Engineering Sem 1/2 Demo Data
+    const DEMO_SUBJECTS = [
+      {
+        id: 'demo-bme',
+        name: 'Basic Mechanical Engineering',
+        code: '3110006',
+        credits: 4,
+        syllabusUrl: 'https://www.gtu.ac.in/syllabus/New_BE/Sem1_2/3110006.pdf',
+        syllabusFileName: '',
+        units: [
+          { title: 'Unit 1: Introduction & Energy Sources', done: true },
+          { title: 'Unit 2: Properties of Gases', done: true },
+          { title: 'Unit 3: Properties of Steam', done: false },
+          { title: 'Unit 4: Heat Engines & IC Engines', done: false },
+          { title: 'Unit 5: Pumps, Compressors & Couplings', done: false }
+        ],
+        updatedBy: 'Ashish',
+        updatedAt: Date.now() - 3600 * 1000 * 3
+      },
+      {
+        id: 'demo-egd',
+        name: 'Engineering Graphics & Design',
+        code: '3110013',
+        credits: 4,
+        syllabusUrl: 'https://www.gtu.ac.in/syllabus/New_BE/Sem1_2/3110013.pdf',
+        syllabusFileName: '',
+        units: [
+          { title: 'Unit 1: Scales & Engineering Curves', done: true },
+          { title: 'Unit 2: Projections of Points & Lines', done: false },
+          { title: 'Unit 3: Projections of Planes & Solids', done: false },
+          { title: 'Unit 4: Orthographic & Isometric Projections', done: false }
+        ],
+        updatedBy: 'Meet',
+        updatedAt: Date.now() - 3600 * 1000 * 8
+      },
+      {
+        id: 'demo-maths',
+        name: 'Mathematics - I',
+        code: '3110014',
+        credits: 5,
+        syllabusUrl: 'https://www.gtu.ac.in/syllabus/New_BE/Sem1_2/3110014.pdf',
+        syllabusFileName: '',
+        units: [
+          { title: 'Unit 1: Indeterminate Forms & Taylor Series', done: true },
+          { title: 'Unit 2: Improper Integrals', done: false },
+          { title: 'Unit 3: Multivariable Calculus', done: false },
+          { title: 'Unit 4: Matrices & Linear Algebra', done: false }
+        ],
+        updatedBy: 'Riya',
+        updatedAt: Date.now() - 3600 * 1000 * 24
+      }
+    ];
+
+    const DEMO_UPDATES = [
+      {
+        id: 'demo-u1',
+        message: 'BME Lab journal submission deadline extended to Friday 11:00 AM.',
+        authorName: 'Ashish',
+        timestamp: Date.now() - 1000 * 60 * 45
+      },
+      {
+        id: 'demo-u2',
+        message: 'EGD Sheet No. 3 (Engineering Curves) viva will be held in Drawing Hall 2.',
+        authorName: 'Meet',
+        timestamp: Date.now() - 1000 * 60 * 60 * 5
+      }
+    ];
+
+    const DEMO_NOTES = [
+      {
+        id: 'demo-n1',
+        title: 'Unit 1 & 2 Important Viva Questions',
+        subjectCode: '3110006',
+        content: '1. State the First Law of Thermodynamics.\n2. Differentiate between renewable and non-renewable energy sources.\n3. Define Isothermal, Adiabatic, and Polytropic processes.\n4. What is the difference between 2-stroke and 4-stroke IC engines?',
+        updatedBy: 'Ashish',
+        updatedAt: Date.now() - 1000 * 60 * 60 * 2
+      },
+      {
+        id: 'demo-n2',
+        title: 'Maths-I Formula Sheet Links & Tips',
+        subjectCode: '3110014',
+        content: 'Remember to revise L’Hospital Rule for indeterminate forms (0/0, ∞/∞). Practice rank of matrix using echelon form before the mid-sem exam.',
+        updatedBy: 'Riya',
+        updatedAt: Date.now() - 1000 * 60 * 60 * 18
+      }
+    ];
+
+    const DEMO_EVENTS = [
+      {
+        id: 'demo-e1',
+        title: 'BME Mid-Sem Exam',
+        date: offsetDateISO(3),
+        category: 'exam',
+        addedBy: 'Ashish'
+      },
+      {
+        id: 'demo-e2',
+        title: 'EGD Sheet #3 Submission',
+        date: todayStr,
+        category: 'submission',
+        addedBy: 'Meet'
+      },
+      {
+        id: 'demo-e3',
+        title: 'TechFest Orientation Seminar',
+        date: offsetDateISO(6),
+        category: 'event',
+        addedBy: 'Riya'
+      }
+    ];
+
+    // ---------------- Utility Helpers ----------------
+    function formatDateISO(d) {
+      const yr = d.getFullYear();
+      const mo = String(d.getMonth() + 1).padStart(2, '0');
+      const da = String(d.getDate()).padStart(2, '0');
+      return `${yr}-${mo}-${da}`;
+    }
+
+    function offsetDateISO(days) {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      return formatDateISO(d);
+    }
+
+    function timeAgo(ts) {
+      if (!ts) return 'just now';
+      const diff = Math.floor((Date.now() - ts) / 1000);
+      if (diff < 60) return 'just now';
+      if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+      return `${Math.floor(diff / 86400)}d ago`;
+    }
+
+    function escapeHtml(str = '') {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function currentAuthor() {
+      return state.displayName.trim() || 'Friend';
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    window.openModal = (id) => {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      lucide.createIcons();
+    };
+
+    window.closeModal = (id) => {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    };
+
+    function askConfirm(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      pendingDeleteFn = onConfirm;
+      openModal('confirmModal');
+    }
+
+    document.getElementById('confirmActionBtn').addEventListener('click', async () => {
+      if (pendingDeleteFn) {
+        await pendingDeleteFn();
+        pendingDeleteFn = null;
+      }
+      closeModal('confirmModal');
+    });
+
+    // ---------------- Theme & Display Name ----------------
+    function applyTheme() {
+      const root = document.documentElement;
+      const icon = document.getElementById('themeIcon');
+      if (state.theme === 'dark') {
+        root.classList.add('dark');
+        icon.setAttribute('data-lucide', 'sun');
+      } else {
+        root.classList.remove('dark');
+        icon.setAttribute('data-lucide', 'moon');
+      }
+      localStorage.setItem('gtu_theme', state.theme);
+      lucide.createIcons();
+    }
+
+    document.getElementById('themeToggleBtn').addEventListener('click', () => {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+    });
+
+    function updateHeaderName() {
+      document.getElementById('headerDisplayName').textContent = state.displayName || 'Set Name';
+    }
+
+    document.getElementById('editNameBtn').addEventListener('click', () => {
+      document.getElementById('displayNameInput').value = state.displayName;
+      openModal('nameModal');
+    });
+
+    document.getElementById('nameForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('displayNameInput').value.trim();
+      if (!name) return;
+      state.displayName = name;
+      localStorage.setItem('gtu_display_name', name);
+      updateHeaderName();
+      closeModal('nameModal');
+      showToast(`Signed in as ${name}`);
+    });
+
+    // ---------------- Tab Navigation ----------------
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        state.activeTab = target;
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`tab-${target}`).classList.remove('hidden');
+
+        document.querySelectorAll('.nav-btn').forEach(b => {
+          b.classList.remove('text-indigo-600', 'dark:text-indigo-400');
+          b.classList.add('text-slate-500', 'dark:text-slate-400');
+          b.querySelector('span').classList.remove('font-semibold');
+          b.querySelector('span').classList.add('font-medium');
+        });
+        btn.classList.add('text-indigo-600', 'dark:text-indigo-400');
+        btn.classList.remove('text-slate-500', 'dark:text-slate-400');
+        btn.querySelector('span').classList.add('font-semibold');
+        btn.querySelector('span').classList.remove('font-medium');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+
+    // ---------------- Cloud Sync (Firebase Firestore) + Demo Fallback ----------------
+    function setSyncStatus(mode) {
+      const dot = document.getElementById('syncDot');
+      const txt = document.getElementById('syncStatus');
+      if (mode === 'cloud') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        txt.textContent = 'Live Group Sync';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        txt.textContent = 'Demo Mode (Local)';
+      }
+    }
+
+    async function initStorage() {
+      try {
+        if (typeof __firebase_config === 'undefined') throw new Error('No firebase config');
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        currentUser = auth.currentUser;
+        if (!currentUser) throw new Error('Auth unavailable');
+
+        useCloud = true;
+        setSyncStatus('cloud');
+        attachListeners();
+      } catch (err) {
+        console.warn('Running in local demo mode:', err.message);
+        useCloud = false;
+        setSyncStatus('demo');
+        loadDemoData();
+      }
+    }
+
+    function loadDemoData() {
+      state.subjects = structuredClone(DEMO_SUBJECTS);
+      state.updates = structuredClone(DEMO_UPDATES);
+      state.notes = structuredClone(DEMO_NOTES);
+      state.events = structuredClone(DEMO_EVENTS);
+      renderAll();
+    }
+
+    function colRef(name) {
+      return collection(db, 'artifacts', appId, 'public', 'data', name);
+    }
+
+    function docRef(name, id) {
+      return doc(db, 'artifacts', appId, 'public', 'data', name, id);
+    }
+
+    function attachListeners() {
+      // Subjects
+      onSnapshot(colRef('subjects'), (snap) => {
+        if (snap.empty && state.subjects.length === 0) {
+          // Seed initial demo subjects once so the group has a clean start
+          DEMO_SUBJECTS.forEach(s => {
+            const { id, ...data } = s;
+            setDoc(docRef('subjects', id), data).catch(() => {});
+          });
+          return;
+        }
+        state.subjects = snap.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        renderSubjects();
+      }, (err) => console.error('Subjects sync error:', err));
+
+      // Updates
+      onSnapshot(colRef('updates'), (snap) => {
+        if (snap.empty && state.updates.length === 0) {
+          DEMO_UPDATES.forEach(u => {
+            const { id, ...data } = u;
+            setDoc(docRef('updates', id), data).catch(() => {});
+          });
+          return;
+        }
+        state.updates = snap.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+        renderUpdates();
+      }, (err) => console.error('Updates sync error:', err));
+
+      // Notes
+      onSnapshot(colRef('notes'), (snap) => {
+        if (snap.empty && state.notes.length === 0) {
+          DEMO_NOTES.forEach(n => {
+            const { id, ...data } = n;
+            setDoc(docRef('notes', id), data).catch(() => {});
+          });
+          return;
+        }
+        state.notes = snap.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        renderNotes();
+      }, (err) => console.error('Notes sync error:', err));
+
+      // Calendar Events
+      onSnapshot(colRef('calendar'), (snap) => {
+        if (snap.empty && state.events.length === 0) {
+          DEMO_EVENTS.forEach(ev => {
+            const { id, ...data } = ev;
+            setDoc(docRef('calendar', id), data).catch(() => {});
+          });
+          return;
+        }
+        state.events = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderCalendar();
+      }, (err) => console.error('Calendar sync error:', err));
+    }
+
+    function renderAll() {
+      renderSubjects();
+      renderUpdates();
+      renderNotes();
+      renderCalendar();
+      lucide.createIcons();
+    }
+
+    // ---------------- TAB 1: Subjects & Syllabus Manager ----------------
+    function renderSubjects() {
+      const container = document.getElementById('subjectsList');
+      let totalUnits = 0;
+      let doneUnits = 0;
+
+      state.subjects.forEach(sub => {
+        const units = sub.units || [];
+        totalUnits += units.length;
+        doneUnits += units.filter(u => u.done).length;
+      });
+
+      const pct = totalUnits > 0 ? Math.round((doneUnits / totalUnits) * 100) : 0;
+      document.getElementById('overallPercent').textContent = `${pct}%`;
+      document.getElementById('overallProgressBar').style.width = `${pct}%`;
+      document.getElementById('overallStatsText').textContent = `${state.subjects.length} subjects • ${doneUnits} / ${totalUnits} units completed`;
+
+      if (state.subjects.length === 0) {
+        container.innerHTML = `
+          <div class="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center">
+            <p class="text-sm font-semibold text-slate-600 dark:text-slate-300">No subjects added yet</p>
+            <p class="text-xs text-slate-400 mt-1">Tap "Add Subject" to create your shared list.</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = state.subjects.map(sub => {
+        const units = sub.units || [];
+        const completed = units.filter(u => u.done).length;
+        const percent = units.length > 0 ? Math.round((completed / units.length) * 100) : 0;
+        const isExpanded = state.expandedSubjectId === sub.id;
+
+        const syllabusLinkHtml = sub.syllabusUrl
+          ? `<a href="${escapeHtml(sub.syllabusUrl)}" target="_blank" rel="noopener noreferrer" download="${escapeHtml(sub.syllabusFileName || '')}" class="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+              <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+              ${escapeHtml(sub.syllabusFileName || 'Open Syllabus PDF')}
+            </a>`
+          : `<span class="text-[11px] text-slate-400">No syllabus uploaded</span>`;
+
+        const unitsHtml = units.map((u, idx) => `
+          <div class="flex items-center gap-2.5 py-2 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+            <input type="checkbox" ${u.done ? 'checked' : ''} onchange="toggleUnit('${sub.id}', ${idx})" class="w-4 h-4 rounded accent-indigo-600 cursor-pointer shrink-0" />
+            <span class="flex-1 text-xs ${u.done ? 'line-through text-slate-400' : 'text-slate-700 dark:text-slate-200'}">${escapeHtml(u.title)}</span>
+            <button onclick="deleteUnit('${sub.id}', ${idx})" class="p-1 text-slate-400 hover:text-rose-500 transition" aria-label="Delete unit">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        `).join('');
+
+        return `
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div class="p-4">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0 flex-1 cursor-pointer" onclick="toggleExpandSubject('${sub.id}')">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">${escapeHtml(sub.code)}</span>
+                    <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">${sub.credits || 0} Credits</span>
+                  </div>
+                  <h3 class="text-sm font-bold mt-1.5 leading-snug">${escapeHtml(sub.name)}</h3>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button onclick="openSubjectModal('${sub.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="Edit subject">
+                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                  </button>
+                  <button onclick="confirmDeleteSubject('${sub.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="Delete subject">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Progress Bar -->
+              <div class="mt-3 cursor-pointer" onclick="toggleExpandSubject('${sub.id}')">
+                <div class="flex items-center justify-between text-[11px] mb-1">
+                  <span class="font-medium text-slate-600 dark:text-slate-300">${completed}/${units.length} units done</span>
+                  <span class="font-bold text-indigo-600 dark:text-indigo-400">${percent}%</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width: ${percent}%"></div>
+                </div>
+              </div>
+
+              <!-- Footer Meta -->
+              <div class="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+                ${syllabusLinkHtml}
+                <button onclick="toggleExpandSubject('${sub.id}')" class="flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-indigo-600 transition shrink-0">
+                  Checklist
+                  <i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+              <p class="text-[10px] text-slate-400 mt-1.5">Updated by ${escapeHtml(sub.updatedBy || 'Friend')} • ${timeAgo(sub.updatedAt)}</p>
+            </div>
+
+            <!-- Expandable Unit Checklist -->
+            ${isExpanded ? `
+              <div class="px-4 pb-4 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2 animate-fade-in">
+                <div class="space-y-1.5">
+                  ${unitsHtml || '<p class="text-xs text-slate-400 text-center py-2">No units yet. Add your first unit below.</p>'}
+                </div>
+                <form onsubmit="addUnit(event, '${sub.id}')" class="flex gap-2 pt-1">
+                  <input id="newUnitInput-${sub.id}" type="text" required placeholder="Add new unit or topic..." class="flex-1 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <button type="submit" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Add</button>
+                </form>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    window.toggleExpandSubject = (id) => {
+      state.expandedSubjectId = state.expandedSubjectId === id ? null : id;
+      renderSubjects();
+    };
+
+    window.openSubjectModal = (id = null) => {
+      pendingUploadedDataUrl = null;
+      pendingUploadedFileName = null;
+      const statusEl = document.getElementById('uploadedFileStatus');
+      statusEl.classList.add('hidden');
+      document.getElementById('subjectSyllabusFileInput').value = '';
+
+      if (id) {
+        const sub = state.subjects.find(s => s.id === id);
+        if (!sub) return;
+        document.getElementById('subjectModalTitle').textContent = 'Edit Subject';
+        document.getElementById('subjectIdInput').value = sub.id;
+        document.getElementById('subjectNameInput').value = sub.name;
+        document.getElementById('subjectCodeInput').value = sub.code;
+        document.getElementById('subjectCreditsInput').value = sub.credits || 4;
+        document.getElementById('subjectSyllabusUrlInput').value = sub.syllabusUrl?.startsWith('data:') ? '' : (sub.syllabusUrl || '');
+        if (sub.syllabusUrl?.startsWith('data:')) {
+          pendingUploadedDataUrl = sub.syllabusUrl;
+          pendingUploadedFileName = sub.syllabusFileName || 'Uploaded file';
+          statusEl.textContent = `Current file: ${pendingUploadedFileName}`;
+          statusEl.classList.remove('hidden');
+        }
+      } else {
+        document.getElementById('subjectModalTitle').textContent = 'Add Subject';
+        document.getElementById('subjectForm').reset();
+        document.getElementById('subjectIdInput').value = '';
+        document.getElementById('subjectCreditsInput').value = 4;
+      }
+      openModal('subjectModal');
+    };
+
+    // Handle local syllabus file selection (stored as data URL if under ~600KB)
+    document.getElementById('subjectSyllabusFileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      const statusEl = document.getElementById('uploadedFileStatus');
+      if (!file) return;
+      if (file.size > 650 * 1024) {
+        statusEl.textContent = 'File is over 650KB. Please paste a cloud/PDF link above instead.';
+        statusEl.classList.remove('hidden');
+        statusEl.classList.replace('text-emerald-600', 'text-rose-500');
+        e.target.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingUploadedDataUrl = reader.result;
+        pendingUploadedFileName = file.name;
+        statusEl.textContent = `Ready to save: ${file.name}`;
+        statusEl.classList.remove('hidden');
+        statusEl.classList.replace('text-rose-500', 'text-emerald-600');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('subjectForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('subjectIdInput').value;
+      const existing = id ? state.subjects.find(s => s.id === id) : null;
+      const urlInput = document.getElementById('subjectSyllabusUrlInput').value.trim();
+
+      const payload = {
+        name: document.getElementById('subjectNameInput').value.trim(),
+        code: document.getElementById('subjectCodeInput').value.trim(),
+        credits: Number(document.getElementById('subjectCreditsInput').value) || 4,
+        syllabusUrl: pendingUploadedDataUrl || urlInput || '',
+        syllabusFileName: pendingUploadedDataUrl ? (pendingUploadedFileName || 'Syllabus File') : '',
+        units: existing ? (existing.units || []) : [],
+        updatedBy: currentAuthor(),
+        updatedAt: Date.now()
+      };
+
+      if (useCloud) {
+        if (id) await updateDoc(docRef('subjects', id), payload);
+        else await addDoc(colRef('subjects'), payload);
+      } else {
+        if (id) {
+          const idx = state.subjects.findIndex(s => s.id === id);
+          if (idx !== -1) state.subjects[idx] = { id, ...payload };
+        } else {
+          state.subjects.unshift({ id: 's-' + Date.now(), ...payload });
+        }
+        renderSubjects();
+      }
+      closeModal('subjectModal');
+      showToast(id ? 'Subject updated' : 'Subject added');
+    });
+
+    window.confirmDeleteSubject = (id) => {
+      const sub = state.subjects.find(s => s.id === id);
+      askConfirm('Delete Subject', `Remove "${sub?.name || 'this subject'}" and its unit checklist for everyone?`, async () => {
+        if (useCloud) await deleteDoc(docRef('subjects', id));
+        else {
+          state.subjects = state.subjects.filter(s => s.id !== id);
+          renderSubjects();
+        }
+        showToast('Subject deleted');
+      });
+    };
+
+    window.toggleUnit = async (subId, unitIdx) => {
+      const sub = state.subjects.find(s => s.id === subId);
+      if (!sub) return;
+      const updatedUnits = structuredClone(sub.units || []);
+      updatedUnits[unitIdx].done = !updatedUnits[unitIdx].done;
+      const patch = { units: updatedUnits, updatedBy: currentAuthor(), updatedAt: Date.now() };
+      if (useCloud) await updateDoc(docRef('subjects', subId), patch);
+      else {
+        Object.assign(sub, patch);
+        renderSubjects();
+      }
+    };
+
+    window.addUnit = async (e, subId) => {
+      e.preventDefault();
+      const input = document.getElementById(`newUnitInput-${subId}`);
+      const title = input.value.trim();
+      if (!title) return;
+      const sub = state.subjects.find(s => s.id === subId);
+      if (!sub) return;
+      const updatedUnits = [...(sub.units || []), { title, done: false }];
+      const patch = { units: updatedUnits, updatedBy: currentAuthor(), updatedAt: Date.now() };
+      if (useCloud) await updateDoc(docRef('subjects', subId), patch);
+      else {
+        Object.assign(sub, patch);
+        renderSubjects();
+      }
+      showToast('Unit added');
+    };
+
+    window.deleteUnit = async (subId, unitIdx) => {
+      const sub = state.subjects.find(s => s.id === subId);
+      if (!sub) return;
+      const unitTitle = sub.units[unitIdx]?.title || 'this unit';
+      askConfirm('Delete Unit', `Remove "${unitTitle}" from the checklist?`, async () => {
+        const updatedUnits = (sub.units || []).filter((_, i) => i !== unitIdx);
+        const patch = { units: updatedUnits, updatedBy: currentAuthor(), updatedAt: Date.now() };
+        if (useCloud) await updateDoc(docRef('subjects', subId), patch);
+        else {
+          Object.assign(sub, patch);
+          renderSubjects();
+        }
+        showToast('Unit removed');
+      });
+    };
+
+    // ---------------- TAB 2: Updates & Shared Docs ----------------
+    function renderUpdates() {
+      const container = document.getElementById('updatesList');
+      if (state.updates.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-3">No updates posted yet.</p>`;
+        return;
+      }
+      container.innerHTML = state.updates.map(u => `
+        <div class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 flex items-start justify-between gap-2 shadow-sm">
+          <div class="min-w-0">
+            <p class="text-xs leading-relaxed text-slate-800 dark:text-slate-100">${escapeHtml(u.message)}</p>
+            <p class="text-[10px] text-slate-400 mt-1">Posted by <span class="font-semibold text-indigo-600 dark:text-indigo-400">${escapeHtml(u.authorName || 'Friend')}</span> • ${timeAgo(u.timestamp)}</p>
+          </div>
+          <button onclick="confirmDeleteUpdate('${u.id}')" class="p-1 text-slate-400 hover:text-rose-500 shrink-0 transition" aria-label="Delete update">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    document.getElementById('postUpdateForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('updateMessageInput');
+      const message = input.value.trim();
+      if (!message) return;
+      const payload = { message, authorName: currentAuthor(), timestamp: Date.now() };
+      input.value = '';
+      if (useCloud) await addDoc(colRef('updates'), payload);
+      else {
+        state.updates.unshift({ id: 'u-' + Date.now(), ...payload });
+        renderUpdates();
+      }
+      showToast('Update posted');
+    });
+
+    window.confirmDeleteUpdate = (id) => {
+      askConfirm('Delete Update', 'Remove this announcement from the group board?', async () => {
+        if (useCloud) await deleteDoc(docRef('updates', id));
+        else {
+          state.updates = state.updates.filter(u => u.id !== id);
+          renderUpdates();
+        }
+        showToast('Update deleted');
+      });
+    };
+
+    function renderNotes() {
+      const container = document.getElementById('notesList');
+      const q = state.noteSearch.toLowerCase();
+      const filtered = state.notes.filter(n =>
+        (n.title || '').toLowerCase().includes(q) ||
+        (n.subjectCode || '').toLowerCase().includes(q) ||
+        (n.content || '').toLowerCase().includes(q)
+      );
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center text-xs text-slate-400">No shared notes found.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(n => `
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-violet-50 dark:bg-violet-950 text-violet-700 dark:text-violet-300">${escapeHtml(n.subjectCode)}</span>
+              <h3 class="text-sm font-bold mt-1 leading-snug">${escapeHtml(n.title)}</h3>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="openNoteModal('${n.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="Edit note">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+              <button onclick="confirmDeleteNote('${n.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="Delete note">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+          <p class="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">${escapeHtml(n.content)}</p>
+          <p class="text-[10px] text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">Updated by ${escapeHtml(n.updatedBy || 'Friend')} • ${timeAgo(n.updatedAt)}</p>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    document.getElementById('notesSearchInput').addEventListener('input', (e) => {
+      state.noteSearch = e.target.value;
+      renderNotes();
+    });
+
+    window.openNoteModal = (id = null) => {
+      if (id) {
+        const note = state.notes.find(n => n.id === id);
+        if (!note) return;
+        document.getElementById('noteModalTitle').textContent = 'Edit Shared Note';
+        document.getElementById('noteIdInput').value = note.id;
+        document.getElementById('noteTitleInput').value = note.title;
+        document.getElementById('noteSubjectCodeInput').value = note.subjectCode;
+        document.getElementById('noteContentInput').value = note.content;
+      } else {
+        document.getElementById('noteModalTitle').textContent = 'New Shared Note';
+        document.getElementById('noteForm').reset();
+        document.getElementById('noteIdInput').value = '';
+      }
+      openModal('noteModal');
+    };
+
+    document.getElementById('noteForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('noteIdInput').value;
+      const payload = {
+        title: document.getElementById('noteTitleInput').value.trim(),
+        subjectCode: document.getElementById('noteSubjectCodeInput').value.trim(),
+        content: document.getElementById('noteContentInput').value.trim(),
+        updatedBy: currentAuthor(),
+        updatedAt: Date.now()
+      };
+      if (useCloud) {
+        if (id) await updateDoc(docRef('notes', id), payload);
+        else await addDoc(colRef('notes'), payload);
+      } else {
+        if (id) {
+          const idx = state.notes.findIndex(n => n.id === id);
+          if (idx !== -1) state.notes[idx] = { id, ...payload };
+        } else {
+          state.notes.unshift({ id: 'n-' + Date.now(), ...payload });
+        }
+        renderNotes();
+      }
+      closeModal('noteModal');
+      showToast(id ? 'Note updated' : 'Note created');
+    });
+
+    window.confirmDeleteNote = (id) => {
+      const note = state.notes.find(n => n.id === id);
+      askConfirm('Delete Note', `Delete "${note?.title || 'this note'}" for everyone in the group?`, async () => {
+        if (useCloud) await deleteDoc(docRef('notes', id));
+        else {
+          state.notes = state.notes.filter(n => n.id !== id);
+          renderNotes();
+        }
+        showToast('Note deleted');
+      });
+    };
+
+    // ---------------- TAB 3: Academic Calendar ----------------
+    const CAT_STYLES = {
+      exam: { dot: 'bg-rose-500', badge: 'bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300', label: 'Exam / Viva' },
+      submission: { dot: 'bg-amber-500', badge: 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300', label: 'Submission' },
+      event: { dot: 'bg-blue-500', badge: 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300', label: 'Event' },
+      holiday: { dot: 'bg-emerald-500', badge: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300', label: 'Holiday' }
+    };
+
+    window.changeMonth = (delta) => {
+      state.calMonth += delta;
+      if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; }
+      if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; }
+      renderCalendar();
+    };
+
+    function renderCalendar() {
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      document.getElementById('calendarMonthLabel').textContent = `${monthNames[state.calMonth]} ${state.calYear}`;
+
+      const firstDay = new Date(state.calYear, state.calMonth, 1).getDay();
+      const daysInMonth = new Date(state.calYear, state.calMonth + 1, 0).getDate();
+      const grid = document.getElementById('calendarGrid');
+      let html = '';
+
+      for (let i = 0; i < firstDay; i++) {
+        html += `<div class="h-10"></div>`;
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const iso = `${state.calYear}-${String(state.calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const dayEvents = state.events.filter(ev => ev.date === iso);
+        const isSelected = state.selectedDate === iso;
+        const isToday = iso === todayStr;
+
+        const dots = [...new Set(dayEvents.map(ev => ev.category))].slice(0, 3)
+          .map(cat => `<span class="w-1.5 h-1.5 rounded-full ${CAT_STYLES[cat]?.dot || 'bg-indigo-500'}"></span>`)
+          .join('');
+
+        html += `
+          <button onclick="selectCalendarDate('${iso}')" class="h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 transition text-xs font-medium
+            ${isSelected ? 'bg-indigo-600 text-white shadow-sm font-bold' : isToday ? 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 font-bold' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}">
+            <span>${day}</span>
+            <span class="flex gap-0.5 h-1.5">${dots}</span>
+          </button>`;
+      }
+
+      grid.innerHTML = html;
+      renderSelectedDateEvents();
+    }
+
+    window.selectCalendarDate = (iso) => {
+      state.selectedDate = iso;
+      renderCalendar();
+    };
+
+    function renderSelectedDateEvents() {
+      const container = document.getElementById('selectedDateEvents');
+      const d = new Date(state.selectedDate + 'T00:00:00');
+      const formatted = d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+      const items = state.events.filter(ev => ev.date === state.selectedDate);
+
+      document.getElementById('selectedDateLabel').textContent = formatted;
+      document.getElementById('selectedDateCount').textContent = `${items.length} event${items.length === 1 ? '' : 's'}`;
+
+      if (items.length === 0) {
+        container.innerHTML = `<div class="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-5 text-center text-xs text-slate-400">No events scheduled for this date.</div>`;
+        return;
+      }
+
+      container.innerHTML = items.map(ev => {
+        const style = CAT_STYLES[ev.category] || CAT_STYLES.event;
+        return `
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 shadow-sm flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${style.badge}">${style.label}</span>
+              <h4 class="text-sm font-bold mt-1">${escapeHtml(ev.title)}</h4>
+              <p class="text-[10px] text-slate-400 mt-0.5">Added by ${escapeHtml(ev.addedBy || 'Friend')}</p>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="openEventModal('${ev.date}', '${ev.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="Edit event">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+              <button onclick="confirmDeleteEvent('${ev.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="Delete event">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    window.openEventModal = (dateStr, id = null) => {
+      if (id) {
+        const ev = state.events.find(e => e.id === id);
+        if (!ev) return;
+        document.getElementById('eventModalTitle').textContent = 'Edit Calendar Event';
+        document.getElementById('eventIdInput').value = ev.id;
+        document.getElementById('eventTitleInput').value = ev.title;
+        document.getElementById('eventDateInput').value = ev.date;
+        document.getElementById('eventCategoryInput').value = ev.category;
+      } else {
+        document.getElementById('eventModalTitle').textContent = 'Add Calendar Event';
+        document.getElementById('eventForm').reset();
+        document.getElementById('eventIdInput').value = '';
+        document.getElementById('eventDateInput').value = dateStr || state.selectedDate;
+      }
+      openModal('eventModal');
+    };
+
+    document.getElementById('eventForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('eventIdInput').value;
+      const payload = {
+        title: document.getElementById('eventTitleInput').value.trim(),
+        date: document.getElementById('eventDateInput').value,
+        category: document.getElementById('eventCategoryInput').value,
+        addedBy: currentAuthor()
+      };
+      state.selectedDate = payload.date;
+      if (useCloud) {
+        if (id) await updateDoc(docRef('calendar', id), payload);
+        else await addDoc(colRef('calendar'), payload);
+      } else {
+        if (id) {
+          const idx = state.events.findIndex(ev => ev.id === id);
+          if (idx !== -1) state.events[idx] = { id, ...payload };
+        } else {
+          state.events.push({ id: 'ev-' + Date.now(), ...payload });
+        }
+        renderCalendar();
+      }
+      closeModal('eventModal');
+      showToast(id ? 'Event updated' : 'Event added');
+    });
+
+    window.confirmDeleteEvent = (id) => {
+      const ev = state.events.find(e => e.id === id);
+      askConfirm('Delete Event', `Remove "${ev?.title || 'this event'}" from the calendar?`, async () => {
+        if (useCloud) await deleteDoc(docRef('calendar', id));
+        else {
+          state.events = state.events.filter(e => e.id !== id);
+          renderCalendar();
+        }
+        showToast('Event deleted');
+      });
+    };
+
+    // ---------------- Initialize ----------------
+    applyTheme();
+    updateHeaderName();
+    initStorage();
+    if (!state.displayName) {
+      setTimeout(() => openModal('nameModal'), 450);
+    }
+  </script>
+</body>
+</html>
+```
