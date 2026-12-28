@@ -3,12 +3,27 @@ create table if not exists public.subjects (
   name text not null,
   code text not null,
   credits integer not null default 4,
+  semester integer not null default 1 check (semester between 1 and 8),
   syllabus_url text not null default '',
   syllabus_file_name text not null default '',
   units jsonb not null default '[]'::jsonb,
   updated_by text not null default 'Friend',
   updated_at timestamptz not null default now()
 );
+
+alter table public.subjects
+  add column if not exists semester integer not null default 1 check (semester between 1 and 8);
+
+create table if not exists public.chapters (
+  id text primary key check (id ~ '^[A-Za-z0-9_-]{1,128}$'),
+  subject_id text not null references public.subjects(id) on delete cascade,
+  title text not null,
+  quick_note text not null default '',
+  formulas text not null default '',
+  updated_by text not null default 'Friend'
+);
+
+create index if not exists chapters_subject_id_idx on public.chapters(subject_id);
 
 create table if not exists public.notes (
   id text primary key check (id ~ '^[A-Za-z0-9_-]{1,128}$'),
@@ -35,9 +50,10 @@ create table if not exists public.calendar (
 );
 
 grant usage on schema public to anon, authenticated;
-grant select, insert, update, delete on public.subjects, public.notes, public.updates, public.calendar to anon, authenticated;
+grant select, insert, update, delete on public.subjects, public.chapters, public.notes, public.updates, public.calendar to anon, authenticated;
 
 alter table public.subjects enable row level security;
+alter table public.chapters enable row level security;
 alter table public.notes enable row level security;
 alter table public.updates enable row level security;
 alter table public.calendar enable row level security;
@@ -45,6 +61,11 @@ alter table public.calendar enable row level security;
 drop policy if exists "Trusted group can edit subjects" on public.subjects;
 create policy "Trusted group can edit subjects"
   on public.subjects for all to anon, authenticated
+  using (true) with check (true);
+
+drop policy if exists "Trusted group can edit chapters" on public.chapters;
+create policy "Trusted group can edit chapters"
+  on public.chapters for all to anon, authenticated
   using (true) with check (true);
 
 drop policy if exists "Trusted group can edit notes" on public.notes;
@@ -98,7 +119,7 @@ begin
     raise exception 'Supabase Realtime publication is missing';
   end if;
 
-  foreach table_name in array array['subjects', 'notes', 'updates', 'calendar'] loop
+  foreach table_name in array array['subjects', 'chapters', 'notes', 'updates', 'calendar'] loop
     if not exists (
       select 1
       from pg_publication_tables

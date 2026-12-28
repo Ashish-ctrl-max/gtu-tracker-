@@ -111,7 +111,7 @@
       <div class="flex items-center justify-between">
         <div>
           <h2 class="text-lg font-bold tracking-tight">Subjects & Syllabus</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Tap a subject to manage its unit checklist</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Choose a semester, then tap a subject to revise chapters</p>
         </div>
         <button onclick="openSubjectModal()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition active:scale-95">
           <i data-lucide="plus" class="w-4 h-4"></i>
@@ -119,20 +119,23 @@
         </button>
       </div>
 
-      <!-- Overall Progress Summary Card -->
-      <div id="overallProgressCard" class="rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white p-4 shadow-sm">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-medium text-indigo-100">Semester Progress</span>
-          <span id="overallPercent" class="text-sm font-bold">0%</span>
-        </div>
-        <div class="w-full h-2 rounded-full bg-white/20 overflow-hidden">
-          <div id="overallProgressBar" class="h-full bg-white rounded-full transition-all duration-300" style="width: 0%"></div>
-        </div>
-        <p id="overallStatsText" class="text-[11px] text-indigo-100 mt-2">0 subjects • 0 / 0 units completed</p>
-      </div>
-
-      <!-- Subjects List -->
+      <div id="semesterSelector" class="flex gap-2 overflow-x-auto no-scrollbar py-1" aria-label="Choose semester"></div>
       <div id="subjectsList" class="space-y-3"></div>
+      <div id="chaptersPanel" class="hidden space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <button onclick="backToSubjects()" class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i> Subjects
+          </button>
+          <button onclick="openChapterModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition active:scale-95">
+            <i data-lucide="plus" class="w-4 h-4"></i> Add Chapter
+          </button>
+        </div>
+        <div>
+          <h3 id="chaptersSubjectTitle" class="text-base font-bold"></h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Tap a chapter to edit its quick revision note</p>
+        </div>
+        <div id="chaptersList" class="space-y-2"></div>
+      </div>
     </section>
 
     <!-- TAB 2: Shared Docs & Group Updates -->
@@ -358,6 +361,41 @@
     </div>
   </div>
 
+  <!-- Chapter Quick Revision Note Modal -->
+  <div id="chapterModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-xl animate-modal max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold">Quick Revision Note</h3>
+        <button onclick="closeModal('chapterModal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="chapterForm" class="space-y-3">
+        <input type="hidden" id="chapterIdInput" />
+        <div>
+          <label for="chapterTitleInput" class="block text-xs font-semibold mb-1">Chapter</label>
+          <input id="chapterTitleInput" type="text" required maxlength="160" placeholder="e.g., Laws of Thermodynamics" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="chapterQuickNoteInput" class="block text-xs font-semibold mb-1">Quick Note</label>
+          <textarea id="chapterQuickNoteInput" rows="4" placeholder="Key ideas to remember..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+        <div>
+          <label for="chapterFormulasInput" class="block text-xs font-semibold mb-1">Formulas</label>
+          <textarea id="chapterFormulasInput" rows="3" placeholder="Important formulas..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+        <div>
+          <label for="chapterUpdatedByInput" class="block text-xs font-semibold mb-1">Updated By</label>
+          <input id="chapterUpdatedByInput" type="text" maxlength="24" required class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('chapterModal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Save Revision Note</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Add / Edit Subject Modal -->
   <div id="subjectModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
     <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-xl animate-modal max-h-[90vh] overflow-y-auto">
@@ -372,6 +410,13 @@
         <div>
           <label class="block text-xs font-semibold mb-1">Subject Name</label>
           <input id="subjectNameInput" type="text" required placeholder="e.g., Basic Mechanical Engineering" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="subjectSemesterInput" class="block text-xs font-semibold mb-1">Semester</label>
+          <select id="subjectSemesterInput" required class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="1">Semester 1</option><option value="2">Semester 2</option><option value="3">Semester 3</option><option value="4">Semester 4</option>
+            <option value="5">Semester 5</option><option value="6">Semester 6</option><option value="7">Semester 7</option><option value="8">Semester 8</option>
+          </select>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -506,8 +551,10 @@
       displayName: localStorage.getItem('gtu_display_name') || '',
       theme: localStorage.getItem('gtu_theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
       activeTab: 'subjects',
-      expandedSubjectId: null,
+      semester: 1,
+      selectedSubjectId: null,
       subjects: [],
+      chapters: [],
       notes: [],
       updates: [],
       events: [],
@@ -524,6 +571,7 @@
         name: 'Basic Mechanical Engineering',
         code: '3110006',
         credits: 4,
+        semester: 1,
         syllabusUrl: 'https://www.gtu.ac.in/syllabus/New_BE/Sem1_2/3110006.pdf',
         syllabusFileName: '',
         units: [
@@ -541,6 +589,7 @@
         name: 'Engineering Graphics & Design',
         code: '3110013',
         credits: 4,
+        semester: 1,
         syllabusUrl: 'https://www.gtu.ac.in/syllabus/New_BE/Sem1_2/3110013.pdf',
         syllabusFileName: '',
         units: [
@@ -557,6 +606,7 @@
         name: 'Mathematics - I',
         code: '3110014',
         credits: 5,
+        semester: 1,
         syllabusUrl: 'https://www.gtu.ac.in/syllabus/New_BE/Sem1_2/3110014.pdf',
         syllabusFileName: '',
         units: [
@@ -792,6 +842,7 @@
 
     const STATE_TABLES = {
       subjects: 'subjects',
+      chapters: 'chapters',
       notes: 'notes',
       updates: 'updates',
       calendar: 'events'
@@ -814,11 +865,22 @@
           name: row.name,
           code: row.code,
           credits: row.credits,
+          semester: Number(row.semester) || 1,
           syllabusUrl: row.syllabus_url || '',
           syllabusFileName: row.syllabus_file_name || '',
           units: Array.isArray(row.units) ? row.units : [],
           updatedBy: row.updated_by || 'Friend',
           updatedAt: toMillis(row.updated_at)
+        };
+      }
+      if (table === 'chapters') {
+        return {
+          id: row.id,
+          subjectId: row.subject_id,
+          title: row.title || row.name || '',
+          quickNote: row.quick_note || '',
+          formulas: row.formulas || '',
+          updatedBy: row.updated_by || 'Friend'
         };
       }
       if (table === 'notes') {
@@ -855,11 +917,22 @@
           name: row.name,
           code: row.code,
           credits: row.credits,
+          semester: Number(row.semester) || 1,
           syllabus_url: row.syllabusUrl || '',
           syllabus_file_name: row.syllabusFileName || '',
           units: row.units || [],
           updated_by: row.updatedBy || 'Friend',
           updated_at: toIsoTimestamp(row.updatedAt)
+        };
+      }
+      if (table === 'chapters') {
+        return {
+          id: row.id,
+          subject_id: row.subjectId,
+          title: row.title,
+          quick_note: row.quickNote || '',
+          formulas: row.formulas || '',
+          updated_by: row.updatedBy || 'Friend'
         };
       }
       if (table === 'notes') {
@@ -899,7 +972,10 @@
         showToast('Saved data could not be loaded');
       }
 
-      state.subjects = Array.isArray(savedData?.subjects) ? savedData.subjects : structuredClone(DEMO_SUBJECTS);
+      state.subjects = Array.isArray(savedData?.subjects)
+        ? savedData.subjects.map(subject => ({ ...subject, semester: Number(subject.semester) || 1 }))
+        : structuredClone(DEMO_SUBJECTS);
+      state.chapters = Array.isArray(savedData?.chapters) ? savedData.chapters : [];
       state.updates = Array.isArray(savedData?.updates) ? savedData.updates : structuredClone(DEMO_UPDATES);
       state.notes = Array.isArray(savedData?.notes) ? savedData.notes : structuredClone(DEMO_NOTES);
       state.events = Array.isArray(savedData?.events) ? savedData.events : structuredClone(DEMO_EVENTS);
@@ -912,6 +988,7 @@
       try {
         localStorage.setItem(LOCAL_DATA_KEY, JSON.stringify({
           subjects: state.subjects,
+          chapters: state.chapters,
           updates: state.updates,
           notes: state.notes,
           events: state.events,
@@ -1007,6 +1084,7 @@
 
     function renderTable(table) {
       if (table === 'subjects') renderSubjects();
+      else if (table === 'chapters') renderChapters();
       else if (table === 'notes') renderNotes();
       else if (table === 'updates') renderUpdates();
       else renderCalendar();
@@ -1140,128 +1218,138 @@
 
     function renderAll() {
       renderSubjects();
+      renderChapters();
       renderUpdates();
       renderNotes();
       renderCalendar();
       lucide.createIcons();
     }
 
-    // ---------------- TAB 1: Subjects & Syllabus Manager ----------------
+    // ---------------- TAB 1: Subjects & Chapter Revision ----------------
+    window.setSemester = (semester) => {
+      state.semester = Number(semester);
+      state.selectedSubjectId = null;
+      renderSubjects();
+    };
+
+    window.backToSubjects = () => {
+      state.selectedSubjectId = null;
+      renderSubjects();
+    };
+
     function renderSubjects() {
+      const selector = document.getElementById('semesterSelector');
       const container = document.getElementById('subjectsList');
-      let totalUnits = 0;
-      let doneUnits = 0;
+      const chaptersPanel = document.getElementById('chaptersPanel');
+      const selectedSubject = state.subjects.find(subject => subject.id === state.selectedSubjectId);
+      selector.classList.toggle('hidden', Boolean(selectedSubject));
+      container.classList.toggle('hidden', Boolean(selectedSubject));
+      chaptersPanel.classList.toggle('hidden', !selectedSubject);
 
-      state.subjects.forEach(sub => {
-        const units = sub.units || [];
-        totalUnits += units.length;
-        doneUnits += units.filter(u => u.done).length;
-      });
-
-      const pct = totalUnits > 0 ? Math.round((doneUnits / totalUnits) * 100) : 0;
-      document.getElementById('overallPercent').textContent = `${pct}%`;
-      document.getElementById('overallProgressBar').style.width = `${pct}%`;
-      document.getElementById('overallStatsText').textContent = `${state.subjects.length} subjects • ${doneUnits} / ${totalUnits} units completed`;
-
-      if (state.subjects.length === 0) {
-        container.innerHTML = `
-          <div class="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center">
-            <p class="text-sm font-semibold text-slate-600 dark:text-slate-300">No subjects added yet</p>
-            <p class="text-xs text-slate-400 mt-1">Tap "Add Subject" to create your shared list.</p>
-          </div>`;
+      if (selectedSubject) {
+        document.getElementById('chaptersSubjectTitle').textContent = selectedSubject.name;
+        renderChapters();
         return;
       }
 
-      container.innerHTML = state.subjects.map(sub => {
-        const units = sub.units || [];
-        const completed = units.filter(u => u.done).length;
-        const percent = units.length > 0 ? Math.round((completed / units.length) * 100) : 0;
-        const isExpanded = state.expandedSubjectId === sub.id;
-
-        const syllabusHref = safeSyllabusUrl(sub.syllabusUrl);
-        const syllabusLinkHtml = syllabusHref
-          ? `<a href="${escapeHtml(syllabusHref)}" target="_blank" rel="noopener noreferrer" download="${escapeHtml(sub.syllabusFileName || '')}" class="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
-              <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
-              ${escapeHtml(sub.syllabusFileName || 'Open Syllabus PDF')}
-            </a>`
-          : `<span class="text-[11px] text-slate-400">No syllabus uploaded</span>`;
-
-        const unitsHtml = units.map((u, idx) => `
-          <div class="flex items-center gap-2.5 py-2 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
-            <input type="checkbox" ${u.done ? 'checked' : ''} onchange="toggleUnit('${sub.id}', ${idx})" class="w-4 h-4 rounded accent-indigo-600 cursor-pointer shrink-0" />
-            <span class="flex-1 text-xs ${u.done ? 'line-through text-slate-400' : 'text-slate-700 dark:text-slate-200'}">${escapeHtml(u.title)}</span>
-            <button onclick="deleteUnit('${sub.id}', ${idx})" class="p-1 text-slate-400 hover:text-rose-500 transition" aria-label="Delete unit">
-              <i data-lucide="x" class="w-3.5 h-3.5"></i>
-            </button>
-          </div>
-        `).join('');
-
-        return `
-          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-            <div class="p-4">
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0 flex-1 cursor-pointer" onclick="toggleExpandSubject('${sub.id}')">
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">${escapeHtml(sub.code)}</span>
-                    <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">${sub.credits || 0} Credits</span>
-                  </div>
-                  <h3 class="text-sm font-bold mt-1.5 leading-snug">${escapeHtml(sub.name)}</h3>
-                </div>
-                <div class="flex items-center gap-1 shrink-0">
-                  <button onclick="openSubjectModal('${sub.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="Edit subject">
-                    <i data-lucide="pencil" class="w-4 h-4"></i>
-                  </button>
-                  <button onclick="confirmDeleteSubject('${sub.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="Delete subject">
-                    <i data-lucide="trash-2" class="w-4 h-4"></i>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Progress Bar -->
-              <div class="mt-3 cursor-pointer" onclick="toggleExpandSubject('${sub.id}')">
-                <div class="flex items-center justify-between text-[11px] mb-1">
-                  <span class="font-medium text-slate-600 dark:text-slate-300">${completed}/${units.length} units done</span>
-                  <span class="font-bold text-indigo-600 dark:text-indigo-400">${percent}%</span>
-                </div>
-                <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  <div class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width: ${percent}%"></div>
-                </div>
-              </div>
-
-              <!-- Footer Meta -->
-              <div class="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800">
-                ${syllabusLinkHtml}
-                <button onclick="toggleExpandSubject('${sub.id}')" class="flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-indigo-600 transition shrink-0">
-                  Checklist
-                  <i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}" class="w-3.5 h-3.5"></i>
-                </button>
-              </div>
-              <p class="text-[10px] text-slate-400 mt-1.5">Updated by ${escapeHtml(sub.updatedBy || 'Friend')} • ${timeAgo(sub.updatedAt)}</p>
-            </div>
-
-            <!-- Expandable Unit Checklist -->
-            ${isExpanded ? `
-              <div class="px-4 pb-4 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2 animate-fade-in">
-                <div class="space-y-1.5">
-                  ${unitsHtml || '<p class="text-xs text-slate-400 text-center py-2">No units yet. Add your first unit below.</p>'}
-                </div>
-                <form onsubmit="addUnit(event, '${sub.id}')" class="flex gap-2 pt-1">
-                  <input id="newUnitInput-${sub.id}" type="text" required placeholder="Add new unit or topic..." class="flex-1 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                  <button type="submit" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Add</button>
-                </form>
-              </div>
-            ` : ''}
-          </div>
-        `;
+      selector.innerHTML = Array.from({ length: 8 }, (_, index) => {
+        const semester = index + 1;
+        const active = state.semester === semester;
+        return `<button type="button" onclick="setSemester(${semester})" aria-pressed="${active}" class="shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition ${active ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'}">Sem ${semester}</button>`;
       }).join('');
 
+      const subjects = state.subjects.filter(subject => Number(subject.semester) === state.semester);
+      if (subjects.length === 0) {
+        container.innerHTML = `
+          <div class="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center">
+            <p class="text-sm font-semibold text-slate-600 dark:text-slate-300">No subjects in Semester ${state.semester}</p>
+            <p class="text-xs text-slate-400 mt-1">Add a subject and assign it to this semester.</p>
+          </div>`;
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = subjects.map(subject => {
+        const syllabusHref = safeSyllabusUrl(subject.syllabusUrl);
+        const syllabusLink = syllabusHref
+          ? `<a href="${escapeHtml(syllabusHref)}" target="_blank" rel="noopener noreferrer" download="${escapeHtml(subject.syllabusFileName || '')}" class="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+              <i data-lucide="file-down" class="w-3.5 h-3.5"></i>${escapeHtml(subject.syllabusFileName || 'Open Syllabus PDF')}
+            </a>`
+          : '<span class="text-[11px] text-slate-400">No syllabus uploaded</span>';
+        return `
+          <article class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-4">
+            <div class="flex items-start justify-between gap-2">
+              <button type="button" data-open-subject="${escapeHtml(subject.id)}" class="min-w-0 flex-1 text-left">
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">${escapeHtml(subject.code)}</span>
+                <h3 class="text-sm font-bold mt-2 leading-snug">${escapeHtml(subject.name)}</h3>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400">${subject.credits || 0} Credits · Semester ${Number(subject.semester) || 1}</span>
+              </button>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-edit-subject="${escapeHtml(subject.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="Edit subject"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                <button type="button" data-delete-subject="${escapeHtml(subject.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="Delete subject"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+              </div>
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800">${syllabusLink}</div>
+          </article>`;
+      }).join('');
+
+      container.querySelectorAll('[data-open-subject]').forEach(button => {
+        button.addEventListener('click', () => void openSubjectChapters(button.dataset.openSubject));
+      });
+      container.querySelectorAll('[data-edit-subject]').forEach(button => {
+        button.addEventListener('click', () => window.openSubjectModal(button.dataset.editSubject));
+      });
+      container.querySelectorAll('[data-delete-subject]').forEach(button => {
+        button.addEventListener('click', () => window.confirmDeleteSubject(button.dataset.deleteSubject));
+      });
       lucide.createIcons();
     }
 
-    window.toggleExpandSubject = (id) => {
-      state.expandedSubjectId = state.expandedSubjectId === id ? null : id;
+    let chapterLoadSequence = 0;
+    async function openSubjectChapters(subjectId) {
+      if (!state.subjects.some(subject => subject.id === subjectId)) return;
+      state.selectedSubjectId = subjectId;
+      const sequence = ++chapterLoadSequence;
       renderSubjects();
-    };
+      const list = document.getElementById('chaptersList');
+      list.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">Loading chapters...</p>';
+
+      if (useCloud && supabase) {
+        const { data, error } = await supabase.from('chapters').select('*').eq('subject_id', subjectId);
+        if (sequence !== chapterLoadSequence || state.selectedSubjectId !== subjectId) return;
+        if (error) {
+          console.error('Could not load chapters from Supabase:', error);
+          list.innerHTML = '<p class="text-xs text-rose-500 text-center py-4">Could not load chapters. Check your connection and try again.</p>';
+          showToast('Could not load chapters');
+          return;
+        }
+        state.chapters = state.chapters.filter(chapter => chapter.subjectId !== subjectId)
+          .concat(data.map(row => fromSupabaseRow('chapters', row)));
+        saveLocalData();
+      }
+      renderChapters();
+    }
+
+    function renderChapters() {
+      const subject = state.subjects.find(item => item.id === state.selectedSubjectId);
+      const container = document.getElementById('chaptersList');
+      if (!subject || !container) return;
+      const chapters = state.chapters.filter(chapter => chapter.subjectId === subject.id);
+      if (chapters.length === 0) {
+        container.innerHTML = '<div class="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-7 text-center"><p class="text-sm font-semibold text-slate-600 dark:text-slate-300">No chapters yet</p><p class="text-xs text-slate-400 mt-1">Add a chapter to start a quick revision note.</p></div>';
+        return;
+      }
+      container.innerHTML = chapters.map(chapter => `
+        <button type="button" data-edit-chapter="${escapeHtml(chapter.id)}" class="w-full text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-4 hover:border-indigo-300 dark:hover:border-indigo-700 transition">
+          <span class="block text-sm font-bold">${escapeHtml(chapter.title)}</span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 mt-1">${chapter.quickNote || chapter.formulas ? 'Quick revision note available' : 'Add quick notes and formulas'}</span>
+          <span class="block text-[10px] text-slate-400 mt-2">Updated by ${escapeHtml(chapter.updatedBy || 'Friend')}</span>
+        </button>
+      `).join('');
+      container.querySelectorAll('[data-edit-chapter]').forEach(button => {
+        button.addEventListener('click', () => window.openChapterModal(button.dataset.editChapter));
+      });
+    }
 
     window.openSubjectModal = (id = null) => {
       pendingUploadedFile = null;
@@ -1279,6 +1367,7 @@
         document.getElementById('subjectNameInput').value = sub.name;
         document.getElementById('subjectCodeInput').value = sub.code;
         document.getElementById('subjectCreditsInput').value = sub.credits || 4;
+        document.getElementById('subjectSemesterInput').value = String(Number(sub.semester) || 1);
         document.getElementById('subjectSyllabusUrlInput').value = sub.syllabusUrl?.startsWith('data:') ? '' : (sub.syllabusUrl || '');
         if (sub.syllabusUrl?.startsWith('data:')) {
           pendingUploadedDataUrl = sub.syllabusUrl;
@@ -1291,6 +1380,7 @@
         document.getElementById('subjectForm').reset();
         document.getElementById('subjectIdInput').value = '';
         document.getElementById('subjectCreditsInput').value = 4;
+        document.getElementById('subjectSemesterInput').value = String(state.semester);
       }
       openModal('subjectModal');
     };
@@ -1376,6 +1466,7 @@
         name: document.getElementById('subjectNameInput').value.trim(),
         code: document.getElementById('subjectCodeInput').value.trim(),
         credits: Number(document.getElementById('subjectCreditsInput').value) || 4,
+        semester: Number(document.getElementById('subjectSemesterInput').value),
         syllabusUrl,
         syllabusFileName,
         units: existing ? (existing.units || []) : [],
@@ -1397,53 +1488,49 @@
 
     window.confirmDeleteSubject = (id) => {
       const sub = state.subjects.find(s => s.id === id);
-      askConfirm('Delete Subject', `Remove "${sub?.name || 'this subject'}" and its unit checklist for everyone?`, async () => {
+      askConfirm('Delete Subject', `Remove "${sub?.name || 'this subject'}" and its chapters for everyone?`, async () => {
         state.subjects = state.subjects.filter(s => s.id !== id);
+        state.chapters = state.chapters.filter(chapter => chapter.subjectId !== id);
+        if (state.selectedSubjectId === id) state.selectedSubjectId = null;
         await queueMutation('subjects', 'delete', { id });
         renderSubjects();
         showToast('Subject deleted');
       });
     };
 
-    window.toggleUnit = async (subId, unitIdx) => {
-      const sub = state.subjects.find(s => s.id === subId);
-      if (!sub) return;
-      const updatedUnits = structuredClone(sub.units || []);
-      updatedUnits[unitIdx].done = !updatedUnits[unitIdx].done;
-      const patch = { units: updatedUnits, updatedBy: currentAuthor(), updatedAt: Date.now() };
-      Object.assign(sub, patch);
-      await queueMutation('subjects', 'upsert', sub);
-      renderSubjects();
+    window.openChapterModal = (id = null) => {
+      if (!state.selectedSubjectId) return;
+      const chapter = state.chapters.find(item => item.id === id);
+      document.getElementById('chapterForm').reset();
+      document.getElementById('chapterIdInput').value = chapter?.id || '';
+      document.getElementById('chapterTitleInput').value = chapter?.title || '';
+      document.getElementById('chapterQuickNoteInput').value = chapter?.quickNote || '';
+      document.getElementById('chapterFormulasInput').value = chapter?.formulas || '';
+      document.getElementById('chapterUpdatedByInput').value = chapter?.updatedBy || currentAuthor();
+      openModal('chapterModal');
     };
 
-    window.addUnit = async (e, subId) => {
+    document.getElementById('chapterForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const input = document.getElementById(`newUnitInput-${subId}`);
-      const title = input.value.trim();
-      if (!title) return;
-      const sub = state.subjects.find(s => s.id === subId);
-      if (!sub) return;
-      const updatedUnits = [...(sub.units || []), { title, done: false }];
-      const patch = { units: updatedUnits, updatedBy: currentAuthor(), updatedAt: Date.now() };
-      Object.assign(sub, patch);
-      await queueMutation('subjects', 'upsert', sub);
-      renderSubjects();
-      showToast('Unit added');
-    };
-
-    window.deleteUnit = async (subId, unitIdx) => {
-      const sub = state.subjects.find(s => s.id === subId);
-      if (!sub) return;
-      const unitTitle = sub.units[unitIdx]?.title || 'this unit';
-      askConfirm('Delete Unit', `Remove "${unitTitle}" from the checklist?`, async () => {
-        const updatedUnits = (sub.units || []).filter((_, i) => i !== unitIdx);
-        const patch = { units: updatedUnits, updatedBy: currentAuthor(), updatedAt: Date.now() };
-        Object.assign(sub, patch);
-        await queueMutation('subjects', 'upsert', sub);
-        renderSubjects();
-        showToast('Unit removed');
-      });
-    };
+      const subject = state.subjects.find(item => item.id === state.selectedSubjectId);
+      if (!subject) return;
+      const currentId = document.getElementById('chapterIdInput').value;
+      const chapter = {
+        id: currentId || `c-${crypto.randomUUID()}`,
+        subjectId: subject.id,
+        title: document.getElementById('chapterTitleInput').value.trim(),
+        quickNote: document.getElementById('chapterQuickNoteInput').value.trim(),
+        formulas: document.getElementById('chapterFormulasInput').value.trim(),
+        updatedBy: document.getElementById('chapterUpdatedByInput').value.trim()
+      };
+      const index = state.chapters.findIndex(item => item.id === chapter.id);
+      if (index === -1) state.chapters.push(chapter);
+      else state.chapters[index] = chapter;
+      await queueMutation('chapters', 'upsert', chapter);
+      renderChapters();
+      closeModal('chapterModal');
+      showToast(currentId ? 'Revision note saved' : 'Chapter added');
+    });
 
     // ---------------- TAB 2: Updates & Shared Docs ----------------
     function renderUpdates() {

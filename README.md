@@ -9,7 +9,7 @@ Serve this folder over HTTP (for example, with `python -m http.server 8000`) and
 ## Configure Supabase
 
 1. Create a Supabase project.
-2. Open the project's SQL Editor, run `supabase/schema.sql`, and confirm it completes. This creates the tables, enables Realtime publication, creates the public `syllabus-files` bucket, and applies its policies.
+2. Open the project's SQL Editor, run `supabase/schema.sql`, and confirm it completes. This creates the tables (including semester-tagged subjects and chapters), enables Realtime publication, creates the public `syllabus-files` bucket, and applies its policies. Re-run it on existing projects to add the semester column and chapters table.
 3. In Project Settings → API, copy the Project URL and `anon`/publishable key into `supabase-config.js`:
 
    ```js
