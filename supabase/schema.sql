@@ -21,14 +21,12 @@ create table if not exists public.chapters (
   quick_note text not null default '',
   formulas text not null default '',
   mind_map text not null default '',
-  mind_map_url text not null default '',
   important_qa text not null default '',
   updated_by text not null default 'Friend'
 );
 
 alter table public.chapters
   add column if not exists mind_map text not null default '',
-  add column if not exists mind_map_url text not null default '',
   add column if not exists important_qa text not null default '';
 
 create index if not exists chapters_subject_id_idx on public.chapters(subject_id);
