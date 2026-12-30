@@ -63,6 +63,9 @@
     .animate-modal {
       animation: modalIn 0.18s ease-out forwards;
     }
+    .mind-map-viewport {
+      touch-action: none;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200 min-h-screen flex flex-col">
@@ -435,14 +438,15 @@
     </div>
   </div>
 
-  <div id="mindMapLightbox" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/95 p-3" role="dialog" aria-modal="true" aria-label="Chapter Mind Map">
-    <button type="button" id="closeMindMapLightbox" class="absolute right-3 top-3 z-10 rounded-full bg-white/10 px-3 py-1 text-2xl leading-8 text-white hover:bg-white/20" aria-label="Close mind map">&times;</button>
-    <div class="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 gap-2">
-      <button type="button" id="zoomMindMapOut" class="rounded-full bg-white/10 px-4 py-2 text-lg text-white hover:bg-white/20" aria-label="Zoom out">−</button>
-      <button type="button" id="zoomMindMapIn" class="rounded-full bg-white/10 px-4 py-2 text-lg text-white hover:bg-white/20" aria-label="Zoom in">+</button>
+  <div id="mindMapLightbox" class="fixed inset-0 z-[60] hidden bg-slate-950/95" role="dialog" aria-modal="true" aria-label="Chapter Mind Map">
+    <div id="mindMapViewport" class="mind-map-viewport absolute inset-0 flex items-center justify-center overflow-hidden">
+      <img id="mindMapLightboxImage" src="" alt="Chapter Mind Map" draggable="false" class="pointer-events-none max-h-[calc(100dvh-7rem)] max-w-[calc(100vw-1.5rem)] object-contain select-none" />
     </div>
-    <div class="h-full w-full overflow-auto flex items-center justify-center">
-      <img id="mindMapLightboxImage" src="" alt="Chapter Mind Map" class="max-h-full max-w-full object-contain transition-transform duration-150" />
+    <button type="button" id="closeMindMapLightbox" class="absolute right-3 top-3 z-10 rounded-full bg-white/15 px-4 py-2 text-3xl leading-8 text-white hover:bg-white/25" aria-label="Close mind map">&times;</button>
+    <div class="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 gap-2">
+      <button type="button" id="zoomMindMapOut" class="rounded-full bg-white/15 px-4 py-2 text-lg text-white hover:bg-white/25" aria-label="Zoom out">−</button>
+      <button type="button" id="resetMindMapZoom" class="rounded-full bg-white/15 px-3 py-2 text-sm font-semibold text-white hover:bg-white/25" aria-label="Reset zoom">Reset (1x)</button>
+      <button type="button" id="zoomMindMapIn" class="rounded-full bg-white/15 px-4 py-2 text-lg text-white hover:bg-white/25" aria-label="Zoom in">+</button>
     </div>
   </div>
 
@@ -786,6 +790,7 @@
 
     window.openModal = (id) => {
       const el = document.getElementById(id);
+      if (id === 'mindMapLightbox') resetMindMapViewer();
       el.classList.remove('hidden');
       el.classList.add('flex');
       lucide.createIcons();
@@ -793,6 +798,7 @@
 
     window.closeModal = (id) => {
       const el = document.getElementById(id);
+      if (id === 'mindMapLightbox') resetMindMapViewer();
       el.classList.add('hidden');
       el.classList.remove('flex');
     };
@@ -1707,9 +1713,172 @@
     });
 
     let mindMapZoom = 1;
-    function setMindMapZoom(value) {
-      mindMapZoom = Math.max(0.5, Math.min(3, value));
-      document.getElementById('mindMapLightboxImage').style.transform = `scale(${mindMapZoom})`;
+    let mindMapPanX = 0;
+    let mindMapPanY = 0;
+    const mindMapPointers = new Map();
+    const mindMapPointerStarts = new Map();
+    let mindMapDragStart = null;
+    let mindMapPinchStart = null;
+    let mindMapLastTap = null;
+
+    function updateMindMapTransform() {
+      const image = document.getElementById('mindMapLightboxImage');
+      image.style.transformOrigin = 'center center';
+      image.style.transform = `translate3d(${mindMapPanX}px, ${mindMapPanY}px, 0) scale(${mindMapZoom})`;
+    }
+
+    function clampMindMapPan() {
+      const viewport = document.getElementById('mindMapViewport');
+      const image = document.getElementById('mindMapLightboxImage');
+      const bounds = viewport.getBoundingClientRect();
+      const softEdge = mindMapZoom > 1 ? Math.min(48, bounds.width * 0.12) : 0;
+      const maxX = Math.max(0, (image.offsetWidth * mindMapZoom - bounds.width) / 2 + softEdge);
+      const maxY = Math.max(0, (image.offsetHeight * mindMapZoom - bounds.height) / 2 + softEdge);
+      mindMapPanX = Math.max(-maxX, Math.min(maxX, mindMapPanX));
+      mindMapPanY = Math.max(-maxY, Math.min(maxY, mindMapPanY));
+    }
+
+    function mindMapPointerMidpoint(points) {
+      return {
+        x: (points[0].x + points[1].x) / 2,
+        y: (points[0].y + points[1].y) / 2
+      };
+    }
+
+    function mindMapPointerDistance(points) {
+      return Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
+    }
+
+    function zoomMindMapAt(value, clientX, clientY) {
+      const viewport = document.getElementById('mindMapViewport');
+      const bounds = viewport.getBoundingClientRect();
+      const nextZoom = Math.max(1, Math.min(5, value));
+      const pointX = clientX - (bounds.left + bounds.width / 2);
+      const pointY = clientY - (bounds.top + bounds.height / 2);
+      const imageX = (pointX - mindMapPanX) / mindMapZoom;
+      const imageY = (pointY - mindMapPanY) / mindMapZoom;
+      mindMapZoom = nextZoom;
+      mindMapPanX = pointX - imageX * mindMapZoom;
+      mindMapPanY = pointY - imageY * mindMapZoom;
+      clampMindMapPan();
+      updateMindMapTransform();
+    }
+
+    function zoomMindMapBy(value) {
+      const bounds = document.getElementById('mindMapViewport').getBoundingClientRect();
+      zoomMindMapAt(mindMapZoom + value, bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
+    }
+
+    function resetMindMapViewer() {
+      mindMapZoom = 1;
+      mindMapPanX = 0;
+      mindMapPanY = 0;
+      mindMapPointers.clear();
+      mindMapPointerStarts.clear();
+      mindMapDragStart = null;
+      mindMapPinchStart = null;
+      mindMapLastTap = null;
+      const viewport = document.getElementById('mindMapViewport');
+      const image = document.getElementById('mindMapLightboxImage');
+      if (viewport) viewport.style.touchAction = 'none';
+      if (image) {
+        image.style.transition = '';
+        updateMindMapTransform();
+      }
+    }
+
+    function startMindMapPinch(points) {
+      const midpoint = mindMapPointerMidpoint(points);
+      const bounds = document.getElementById('mindMapViewport').getBoundingClientRect();
+      const pointX = midpoint.x - (bounds.left + bounds.width / 2);
+      const pointY = midpoint.y - (bounds.top + bounds.height / 2);
+      mindMapPinchStart = {
+        distance: Math.max(1, mindMapPointerDistance(points)),
+        zoom: mindMapZoom,
+        imageX: (pointX - mindMapPanX) / mindMapZoom,
+        imageY: (pointY - mindMapPanY) / mindMapZoom
+      };
+      mindMapDragStart = null;
+    }
+
+    function onMindMapPointerDown(event) {
+      event.preventDefault();
+      const viewport = event.currentTarget;
+      viewport.setPointerCapture(event.pointerId);
+      mindMapPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      mindMapPointerStarts.set(event.pointerId, { x: event.clientX, y: event.clientY, moved: false });
+      document.getElementById('mindMapLightboxImage').style.transition = 'none';
+      if (mindMapPointers.size === 1) {
+        mindMapDragStart = {
+          x: event.clientX,
+          y: event.clientY,
+          panX: mindMapPanX,
+          panY: mindMapPanY
+        };
+        mindMapPinchStart = null;
+      } else if (mindMapPointers.size === 2) {
+        mindMapPointerStarts.forEach(start => { start.moved = true; });
+        startMindMapPinch([...mindMapPointers.values()]);
+      }
+    }
+
+    function onMindMapPointerMove(event) {
+      if (!mindMapPointers.has(event.pointerId)) return;
+      event.preventDefault();
+      mindMapPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const start = mindMapPointerStarts.get(event.pointerId);
+      if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) start.moved = true;
+
+      if (mindMapPointers.size >= 2 && mindMapPinchStart) {
+        const points = [...mindMapPointers.values()];
+        const midpoint = mindMapPointerMidpoint(points);
+        const bounds = document.getElementById('mindMapViewport').getBoundingClientRect();
+        mindMapZoom = Math.max(1, Math.min(5, mindMapPinchStart.zoom * mindMapPointerDistance(points) / mindMapPinchStart.distance));
+        mindMapPanX = midpoint.x - (bounds.left + bounds.width / 2) - mindMapPinchStart.imageX * mindMapZoom;
+        mindMapPanY = midpoint.y - (bounds.top + bounds.height / 2) - mindMapPinchStart.imageY * mindMapZoom;
+      } else if (mindMapPointers.size === 1 && mindMapDragStart) {
+        mindMapPanX = mindMapDragStart.panX + event.clientX - mindMapDragStart.x;
+        mindMapPanY = mindMapDragStart.panY + event.clientY - mindMapDragStart.y;
+      } else {
+        return;
+      }
+      clampMindMapPan();
+      updateMindMapTransform();
+    }
+
+    function rebaseMindMapGesture() {
+      if (mindMapPointers.size === 2) {
+        startMindMapPinch([...mindMapPointers.values()]);
+      } else if (mindMapPointers.size === 1) {
+        const point = [...mindMapPointers.values()][0];
+        mindMapDragStart = { x: point.x, y: point.y, panX: mindMapPanX, panY: mindMapPanY };
+        mindMapPinchStart = null;
+      } else {
+        mindMapDragStart = null;
+        mindMapPinchStart = null;
+        document.getElementById('mindMapLightboxImage').style.transition = '';
+      }
+    }
+
+    function onMindMapPointerUp(event, cancelled = false) {
+      const pointerStart = mindMapPointerStarts.get(event.pointerId);
+      const wasSingleTap = !cancelled && mindMapPointers.size === 1 && pointerStart && !pointerStart.moved;
+      mindMapPointers.delete(event.pointerId);
+      mindMapPointerStarts.delete(event.pointerId);
+      rebaseMindMapGesture();
+
+      if (!wasSingleTap) return;
+      const now = Date.now();
+      const isDoubleTap = mindMapLastTap
+        && now - mindMapLastTap.time < 320
+        && Math.hypot(event.clientX - mindMapLastTap.x, event.clientY - mindMapLastTap.y) < 32;
+      if (isDoubleTap) {
+        const nextZoom = mindMapZoom > 1.05 ? 1 : 2.5;
+        zoomMindMapAt(nextZoom, event.clientX, event.clientY);
+        mindMapLastTap = null;
+      } else {
+        mindMapLastTap = { time: now, x: event.clientX, y: event.clientY };
+      }
     }
 
     document.getElementById('chapterMindMapImageButton').addEventListener('click', () => {
@@ -1717,12 +1886,20 @@
         || safeMindMapImageUrl(document.getElementById('chapterMindMapInput').value);
       if (!imageUrl) return;
       document.getElementById('mindMapLightboxImage').src = imageUrl;
-      setMindMapZoom(1);
       openModal('mindMapLightbox');
     });
     document.getElementById('closeMindMapLightbox').addEventListener('click', () => closeModal('mindMapLightbox'));
-    document.getElementById('zoomMindMapIn').addEventListener('click', () => setMindMapZoom(mindMapZoom + 0.25));
-    document.getElementById('zoomMindMapOut').addEventListener('click', () => setMindMapZoom(mindMapZoom - 0.25));
+    document.getElementById('zoomMindMapIn').addEventListener('click', () => zoomMindMapBy(0.25));
+    document.getElementById('zoomMindMapOut').addEventListener('click', () => zoomMindMapBy(-0.25));
+    document.getElementById('resetMindMapZoom').addEventListener('click', resetMindMapViewer);
+    const mindMapViewport = document.getElementById('mindMapViewport');
+    mindMapViewport.addEventListener('pointerdown', onMindMapPointerDown);
+    mindMapViewport.addEventListener('pointermove', onMindMapPointerMove);
+    mindMapViewport.addEventListener('pointerup', event => onMindMapPointerUp(event));
+    mindMapViewport.addEventListener('pointercancel', event => onMindMapPointerUp(event, true));
+    document.getElementById('mindMapLightboxImage').addEventListener('load', () => {
+      if (mindMapZoom === 1) resetMindMapViewer();
+    });
     document.getElementById('mindMapLightbox').addEventListener('click', event => {
       if (event.target.id === 'mindMapLightbox') closeModal('mindMapLightbox');
     });
