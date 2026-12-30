@@ -81,7 +81,7 @@
           <h1 class="text-base font-bold leading-tight tracking-tight truncate">GTU Tracker</h1>
           <div class="flex items-center gap-1.5">
             <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-            <span id="syncStatus" class="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">Connecting...</span>
+            <span id="syncStatus" role="button" tabindex="0" aria-disabled="true" class="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">Connecting...</span>
           </div>
         </div>
       </div>
@@ -583,6 +583,26 @@
     </div>
   </div>
 
+  <div id="syncErrorModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="syncErrorTitle">
+    <div class="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-xl animate-modal">
+      <div class="flex items-center justify-between mb-3">
+        <h3 id="syncErrorTitle" class="text-sm font-bold">Sync error details</h3>
+        <button type="button" onclick="closeModal('syncErrorModal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <dl class="space-y-2 text-xs">
+        <div><dt class="font-semibold text-slate-500 dark:text-slate-400">Table</dt><dd id="syncErrorTable" class="break-words"></dd></div>
+        <div><dt class="font-semibold text-slate-500 dark:text-slate-400">Message</dt><dd id="syncErrorMessage" class="break-words"></dd></div>
+        <div><dt class="font-semibold text-slate-500 dark:text-slate-400">Code</dt><dd id="syncErrorCode" class="break-words"></dd></div>
+        <div><dt class="font-semibold text-slate-500 dark:text-slate-400">Hint</dt><dd id="syncErrorHint" class="break-words"></dd></div>
+      </dl>
+      <div class="flex justify-end mt-4">
+        <button type="button" onclick="closeModal('syncErrorModal')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- App Script (Supabase Realtime + on-device fallback) -->
   <script type="module">
     const lucide = window.lucide || { createIcons() {} };
@@ -598,6 +618,7 @@
     let pendingUploadedFileName = null;
     let pendingOperations = [];
     let realtimeChannel = null;
+    let currentSyncError = null;
 
     const todayStr = formatDateISO(new Date());
 
@@ -776,6 +797,19 @@
       }
     }
 
+    function isMindMapStorageUrl(value) {
+      if (typeof value !== 'string' || value.length > 2048) return false;
+      try {
+        const url = new URL(value);
+        const supabaseUrl = new URL(window.SUPABASE_CONFIG?.url);
+        return url.protocol === 'https:'
+          && url.origin === supabaseUrl.origin
+          && url.pathname.includes('/storage/v1/object/public/mind-maps/');
+      } catch {
+        return false;
+      }
+    }
+
     function currentAuthor() {
       return state.displayName.trim() || 'Friend';
     }
@@ -889,28 +923,93 @@
       return metadata ? `${message} (${metadata})` : message;
     }
 
-    function setSyncStatus(mode, error = null) {
+    function setSyncStatus(mode, error = null, tableName = null) {
       const dot = document.getElementById('syncDot');
       const txt = document.getElementById('syncStatus');
       const detail = syncErrorDetail(error);
       txt.title = detail ? `Sync detail: ${detail}` : '';
       txt.setAttribute('aria-label', detail ? `Sync status: ${detail}` : '');
+      txt.setAttribute('aria-disabled', mode === 'error' ? 'false' : 'true');
       if (mode === 'cloud') {
+        currentSyncError = null;
         dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
         txt.textContent = 'Live Group Sync';
       } else if (mode === 'error') {
+        const table = tableName || (currentSyncError?.error === error ? currentSyncError.table : 'Unknown');
+        currentSyncError = { error, table };
         dot.className = 'w-2 h-2 rounded-full bg-rose-500';
         txt.textContent = 'Sync error';
       } else {
+        currentSyncError = null;
         dot.className = 'w-2 h-2 rounded-full bg-amber-400';
         txt.textContent = 'Offline (saved on device)';
       }
     }
 
+    function openSyncErrorDetails() {
+      if (!currentSyncError) return;
+      const { error, table } = currentSyncError;
+      document.getElementById('syncErrorTable').textContent = table || 'Unknown';
+      document.getElementById('syncErrorMessage').textContent = error?.message ?? (typeof error === 'string' ? error : String(error || 'Unknown error'));
+      document.getElementById('syncErrorCode').textContent = error?.code ?? 'Not provided';
+      document.getElementById('syncErrorHint').textContent = error?.hint ?? 'Not provided';
+      openModal('syncErrorModal');
+    }
+
+    const syncStatusBadge = document.getElementById('syncStatus');
+    syncStatusBadge.addEventListener('click', openSyncErrorDetails);
+    syncStatusBadge.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        openSyncErrorDetails();
+      }
+    });
+
     const MIND_MAP_DATA_PREFIX = 'GTU_TRACKER_MIND_MAP_V1:';
+    const MAX_LEGACY_INLINE_IMAGE_BYTES = 100 * 1024;
+
+    function isInlineImageData(value) {
+      return typeof value === 'string' && /^data:image\/[^,]+,/i.test(value.trim());
+    }
+
+    function containsInlineImageData(value) {
+      return typeof value === 'string' && /data:image\/[^,]+,/i.test(value);
+    }
+
+    function purgeOversizedInlineImage(value) {
+      if (typeof value !== 'string') return value;
+      if (value.startsWith(MIND_MAP_DATA_PREFIX)) {
+        try {
+          const stored = JSON.parse(value.slice(MIND_MAP_DATA_PREFIX.length));
+          const text = purgeOversizedInlineImage(typeof stored.text === 'string' ? stored.text : '');
+          const imageUrl = isInlineImageData(stored.imageUrl) && stored.imageUrl.length > MAX_LEGACY_INLINE_IMAGE_BYTES
+            ? ''
+            : typeof stored.imageUrl === 'string' ? stored.imageUrl : '';
+          if (text && imageUrl) return `${MIND_MAP_DATA_PREFIX}${JSON.stringify({ text, imageUrl })}`;
+          return text || imageUrl;
+        } catch (error) {
+          console.warn('Could not parse saved mind map data:', error);
+          return '';
+        }
+      }
+      return isInlineImageData(value) && value.length > MAX_LEGACY_INLINE_IMAGE_BYTES ? '' : value;
+    }
+
+    function purgeOversizedChapterImages(chapter) {
+      return {
+        ...chapter,
+        mindMap: purgeOversizedInlineImage(chapter.mindMap || ''),
+        mindMapUrl: purgeOversizedInlineImage(chapter.mindMapUrl || '')
+      };
+    }
+
+    function purgeOversizedPendingChapterImages(operation) {
+      if (operation.table !== 'chapters' || !operation.record) return operation;
+      return { ...operation, record: purgeOversizedChapterImages(operation.record) };
+    }
 
     function mindMapFieldsFromRow(row) {
-      const value = row.mind_map || '';
+      const value = purgeOversizedInlineImage(row.mind_map || '');
       if (typeof value === 'string' && value.startsWith(MIND_MAP_DATA_PREFIX)) {
         try {
           const stored = JSON.parse(value.slice(MIND_MAP_DATA_PREFIX.length));
@@ -921,7 +1020,6 @@
           console.warn('Could not parse saved mind map data:', error);
         }
       }
-      if (row.mind_map_url) return { mindMap: value, mindMapUrl: row.mind_map_url };
       if (typeof value === 'string' && safeMindMapImageUrl(value)) {
         return { mindMap: '', mindMapUrl: value };
       }
@@ -929,8 +1027,9 @@
     }
 
     function mindMapValueForRow(row) {
-      const text = row.mindMap || '';
-      const imageUrl = row.mindMapUrl || '';
+      const sourceText = typeof row.mindMap === 'string' ? row.mindMap : '';
+      const text = containsInlineImageData(sourceText) || safeMindMapImageUrl(sourceText) ? '' : sourceText;
+      const imageUrl = isMindMapStorageUrl(row.mindMapUrl) ? row.mindMapUrl : '';
       if (text && imageUrl) {
         return `${MIND_MAP_DATA_PREFIX}${JSON.stringify({ text, imageUrl })}`;
       }
@@ -943,6 +1042,11 @@
       notes: 'notes',
       updates: 'updates',
       calendar: 'events'
+    };
+
+    const SELECT_COLUMNS = {
+      subjects: 'id,name,code,credits,semester,syllabus_url,syllabus_file_name,units,updated_by,updated_at',
+      chapters: 'id,subject_id,title,quick_note,formulas,mind_map,important_qa,updated_by'
     };
 
     function toMillis(value) {
@@ -1077,17 +1181,25 @@
       state.subjects = Array.isArray(savedData?.subjects)
         ? savedData.subjects.map(subject => ({ ...subject, semester: Number(subject.semester) || 1 }))
         : structuredClone(DEMO_SUBJECTS);
-      state.chapters = Array.isArray(savedData?.chapters) ? savedData.chapters : [];
+      const savedChapters = Array.isArray(savedData?.chapters) ? savedData.chapters : [];
+      const savedPendingOperations = Array.isArray(savedData?.pendingOperations) ? savedData.pendingOperations : [];
+      state.chapters = savedChapters.map(purgeOversizedChapterImages);
       state.updates = Array.isArray(savedData?.updates) ? savedData.updates : structuredClone(DEMO_UPDATES);
       state.notes = Array.isArray(savedData?.notes) ? savedData.notes : structuredClone(DEMO_NOTES);
       state.events = Array.isArray(savedData?.events) ? savedData.events : structuredClone(DEMO_EVENTS);
-      pendingOperations = Array.isArray(savedData?.pendingOperations) ? savedData.pendingOperations : [];
-      if (!savedData) saveLocalData();
+      pendingOperations = savedPendingOperations.map(purgeOversizedPendingChapterImages);
+      if (!savedData
+        || JSON.stringify(state.chapters) !== JSON.stringify(savedChapters)
+        || JSON.stringify(pendingOperations) !== JSON.stringify(savedPendingOperations)) {
+        saveLocalData();
+      }
       renderAll();
     }
 
     function saveLocalData() {
       try {
+        state.chapters = state.chapters.map(purgeOversizedChapterImages);
+        pendingOperations = pendingOperations.map(purgeOversizedPendingChapterImages);
         localStorage.setItem(LOCAL_DATA_KEY, JSON.stringify({
           subjects: state.subjects,
           chapters: state.chapters,
@@ -1123,14 +1235,43 @@
       return { url: publicUrlData.publicUrl, fileName };
     }
 
+    async function compressMindMapImage(file) {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext('2d');
+      if (!context) {
+        bitmap.close();
+        throw new Error('Could not prepare the image for upload.');
+      }
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+
+      const toBlob = type => new Promise(resolve => canvas.toBlob(resolve, type, 0.82));
+      let blob = await toBlob('image/webp');
+      if (blob?.type !== 'image/webp') blob = await toBlob('image/jpeg');
+      if (!blob || !['image/jpeg', 'image/webp'].includes(blob.type)) {
+        throw new Error('Could not compress the image as JPEG or WebP.');
+      }
+      const baseName = file.name.replace(/\.[^.]+$/, '') || 'mind-map-image';
+      const extension = blob.type === 'image/webp' ? '.webp' : '.jpg';
+      return new File([blob], `${baseName}${extension}`, { type: blob.type, lastModified: file.lastModified });
+    }
+
     async function uploadMindMapFile(file, chapterId) {
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_') || 'mind-map-image';
+      const compressedFile = await compressMindMapImage(file);
+      const safeName = compressedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_') || 'mind-map-image.webp';
       const path = `${chapterId}/${safeName}`;
       const { data, error } = await supabase.storage
         .from('mind-maps')
-        .upload(path, file, { contentType: file.type, upsert: true });
+        .upload(path, compressedFile, { contentType: compressedFile.type, upsert: true });
       if (error) throw error;
       const { data: publicUrlData } = supabase.storage.from('mind-maps').getPublicUrl(data.path);
+      if (!isMindMapStorageUrl(publicUrlData.publicUrl)) {
+        throw new Error('Supabase Storage did not return a valid public HTTPS mind-map URL.');
+      }
       return publicUrlData.publicUrl;
     }
 
@@ -1175,7 +1316,7 @@
       } catch (err) {
         console.error('Cloud sync failed; changes remain saved on this device:', err);
         useCloud = false;
-        setSyncStatus('error', err);
+        setSyncStatus('error', err, pendingOperations[0]?.table || 'Unknown');
         return false;
       }
     }
@@ -1242,7 +1383,7 @@
           } else if (subscribed && ['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {
             useCloud = false;
             console.error('Supabase Realtime connection lost:', err || status);
-            setSyncStatus('error', err || status);
+            setSyncStatus('error', err || status, 'Realtime');
           }
         });
       });
@@ -1250,8 +1391,11 @@
 
     async function loadCloudData() {
       for (const table of Object.keys(STATE_TABLES)) {
-        const { data, error } = await supabase.from(table).select('*');
-        if (error) throw error;
+        const { data, error } = await supabase.from(table).select(SELECT_COLUMNS[table] || '*');
+        if (error) {
+          setSyncStatus('error', error, table);
+          throw error;
+        }
 
         if (data.length === 0) {
           stateListFor(table).forEach(record => {
@@ -1426,11 +1570,11 @@
       list.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">Loading chapters...</p>';
 
       if (useCloud && supabase) {
-        const { data, error } = await supabase.from('chapters').select('*').eq('subject_id', subjectId);
+        const { data, error } = await supabase.from('chapters').select(SELECT_COLUMNS.chapters).eq('subject_id', subjectId);
         if (sequence !== chapterLoadSequence || state.selectedSubjectId !== subjectId) return;
         if (error) {
           console.error('Could not load chapters from Supabase:', error);
-          setSyncStatus('error', error);
+          setSyncStatus('error', error, 'chapters');
           list.innerHTML = '<p class="text-xs text-rose-500 text-center py-4">Could not load chapters. Check your connection and try again.</p>';
           showToast('Could not load chapters');
           return;
@@ -1564,7 +1708,7 @@
           } catch (err) {
             console.error('Syllabus upload failed; keeping a local copy if it fits:', err);
             useCloud = false;
-            setSyncStatus('error', err);
+            setSyncStatus('error', err, 'subjects');
           }
         }
         if (!useCloud) {
@@ -1977,8 +2121,8 @@
         status.className = 'mt-2 text-xs text-emerald-600 dark:text-emerald-400';
       } catch (err) {
         console.error('Could not upload chapter mind map:', err);
-        setSyncStatus('error', err);
-        status.textContent = 'Upload failed. Check that the public "mind-maps" bucket exists and allows image uploads; your mind map notes remain editable.';
+        setSyncStatus('error', err, 'chapters');
+        status.textContent = err?.message ?? String(err);
         status.className = 'mt-2 text-xs text-rose-500';
       } finally {
         event.target.value = '';
@@ -2011,6 +2155,19 @@
       e.preventDefault();
       const subject = state.subjects.find(item => item.id === state.selectedSubjectId);
       if (!subject) return;
+      const mindMapStatus = document.getElementById('chapterMindMapUploadStatus');
+      const mindMapText = document.getElementById('chapterMindMapInput').value.trim();
+      const mindMapUrl = document.getElementById('chapterMindMapUrlInput').value.trim();
+      const invalidImageValue = containsInlineImageData(mindMapText)
+        || isInlineImageData(mindMapUrl)
+        || (mindMapUrl && !isMindMapStorageUrl(mindMapUrl))
+        || Boolean(safeMindMapImageUrl(mindMapText));
+      if (invalidImageValue) {
+        setChapterTab('mind-map');
+        mindMapStatus.textContent = 'Use the image upload control to save images; only HTTPS URLs from this project\'s mind-maps bucket can be saved.';
+        mindMapStatus.className = 'mt-2 text-xs text-rose-500';
+        return;
+      }
       const currentId = document.getElementById('chapterIdInput').value;
       const chapter = {
         id: currentId || `c-${crypto.randomUUID()}`,
@@ -2018,8 +2175,8 @@
         title: document.getElementById('chapterTitleInput').value.trim(),
         quickNote: document.getElementById('chapterQuickNoteInput').value.trim(),
         formulas: document.getElementById('chapterFormulasInput').value.trim(),
-        mindMap: document.getElementById('chapterMindMapInput').value.trim(),
-        mindMapUrl: document.getElementById('chapterMindMapUrlInput').value.trim(),
+        mindMap: mindMapText,
+        mindMapUrl,
         importantQa: document.getElementById('chapterImportantQaInput').value.trim(),
         updatedBy: document.getElementById('chapterUpdatedByInput').value.trim()
       };
