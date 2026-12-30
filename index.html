@@ -370,20 +370,59 @@
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
+      <div class="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 dark:bg-slate-800 p-1 mb-4" role="tablist" aria-label="Chapter details">
+        <button type="button" data-chapter-tab="summary" role="tab" aria-selected="true" class="chapter-tab-btn rounded-lg px-2 py-2 text-xs font-semibold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm">Summary</button>
+        <button type="button" data-chapter-tab="mind-map" role="tab" aria-selected="false" class="chapter-tab-btn rounded-lg px-2 py-2 text-xs font-medium text-slate-500 dark:text-slate-400">Mind Map</button>
+        <button type="button" data-chapter-tab="important-qa" role="tab" aria-selected="false" class="chapter-tab-btn rounded-lg px-2 py-2 text-xs font-medium text-slate-500 dark:text-slate-400">Important Q&amp;A</button>
+      </div>
       <form id="chapterForm" class="space-y-3">
         <input type="hidden" id="chapterIdInput" />
+        <input type="hidden" id="chapterMindMapUrlInput" />
         <div>
           <label for="chapterTitleInput" class="block text-xs font-semibold mb-1">Chapter</label>
           <input id="chapterTitleInput" type="text" required maxlength="160" placeholder="e.g., Laws of Thermodynamics" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
-        <div>
-          <label for="chapterQuickNoteInput" class="block text-xs font-semibold mb-1">Chapter Summary</label>
-          <textarea id="chapterQuickNoteInput" rows="1" placeholder="Key ideas to remember..." class="chapter-auto-grow w-full min-h-[5rem] resize-none overflow-hidden transition-[height] duration-150 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm leading-6 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
-        </div>
-        <div>
-          <label for="chapterFormulasInput" class="block text-xs font-semibold mb-1">Formulas</label>
-          <textarea id="chapterFormulasInput" rows="1" placeholder="Important formulas..." class="chapter-auto-grow w-full min-h-[4rem] resize-none overflow-hidden transition-[height] duration-150 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm leading-6 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
-        </div>
+        <section data-chapter-panel="summary" role="tabpanel" class="space-y-3">
+          <div>
+            <label for="chapterQuickNoteInput" class="block text-xs font-semibold mb-1">Chapter Summary</label>
+            <textarea id="chapterQuickNoteInput" rows="1" placeholder="Key ideas to remember..." class="chapter-auto-grow w-full min-h-[5rem] resize-none overflow-hidden transition-[height] duration-150 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm leading-6 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          </div>
+          <div>
+            <label for="chapterFormulasInput" class="block text-xs font-semibold mb-1">Formulas</label>
+            <textarea id="chapterFormulasInput" rows="1" placeholder="Important formulas..." class="chapter-auto-grow w-full min-h-[4rem] resize-none overflow-hidden transition-[height] duration-150 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm leading-6 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          </div>
+        </section>
+        <section data-chapter-panel="mind-map" role="tabpanel" class="hidden space-y-3">
+          <div id="chapterMindMapPreview" class="hidden">
+            <button type="button" id="chapterMindMapImageButton" class="block w-full overflow-hidden rounded-xl bg-slate-50 dark:bg-slate-800" aria-label="Open chapter mind map">
+              <img id="chapterMindMapImage" src="" alt="Chapter Mind Map" class="w-full rounded-xl object-contain max-h-[45dvh]" />
+            </button>
+            <button type="button" id="clearChapterMindMapUrl" class="mt-2 text-xs font-medium text-rose-600 dark:text-rose-400">Remove uploaded image</button>
+          </div>
+          <div>
+            <label for="chapterMindMapInput" class="block text-xs font-semibold mb-1">Mind map notes or image URL</label>
+            <textarea id="chapterMindMapInput" rows="1" placeholder="Paste mind map notes or a public image URL..." class="chapter-auto-grow w-full min-h-[7rem] resize-none overflow-hidden transition-[height] duration-150 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm leading-6 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          </div>
+          <div>
+            <label for="chapterMindMapFileInput" class="block text-xs font-semibold mb-1">Or upload an image</label>
+            <input id="chapterMindMapFileInput" type="file" accept="image/*" class="block w-full text-xs text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 dark:file:bg-indigo-950/60 file:px-3 file:py-2 file:font-semibold file:text-indigo-700 dark:file:text-indigo-300" />
+            <p id="chapterMindMapUploadStatus" class="hidden mt-2 text-xs" role="status"></p>
+          </div>
+        </section>
+        <section data-chapter-panel="important-qa" role="tabpanel" class="hidden space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs text-slate-500 dark:text-slate-400">Keep each question and answer together, separated by a blank line.</p>
+            <div class="flex shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5" role="group" aria-label="Q&A display mode">
+              <button type="button" data-qa-mode="read" aria-pressed="true" class="rounded-md px-2.5 py-1.5 text-[11px] font-semibold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm">Read</button>
+              <button type="button" data-qa-mode="edit" aria-pressed="false" class="rounded-md px-2.5 py-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">Edit</button>
+            </div>
+          </div>
+          <div id="chapterQaReadView" class="space-y-2"></div>
+          <div id="chapterQaEditView" class="hidden">
+            <label for="chapterImportantQaInput" class="sr-only">Important questions and answers</label>
+            <textarea id="chapterImportantQaInput" rows="1" placeholder="Q: What is thermodynamics?&#10;A: The study of heat, work, and energy.&#10;&#10;Q: ..." class="chapter-auto-grow w-full min-h-[45dvh] resize-none overflow-hidden transition-[height] duration-150 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm leading-6 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          </div>
+        </section>
         <div>
           <label for="chapterUpdatedByInput" class="block text-xs font-semibold mb-1">Updated By</label>
           <input id="chapterUpdatedByInput" type="text" maxlength="24" required class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
@@ -393,6 +432,17 @@
           <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Save Chapter Summary</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <div id="mindMapLightbox" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/95 p-3" role="dialog" aria-modal="true" aria-label="Chapter Mind Map">
+    <button type="button" id="closeMindMapLightbox" class="absolute right-3 top-3 z-10 rounded-full bg-white/10 px-3 py-1 text-2xl leading-8 text-white hover:bg-white/20" aria-label="Close mind map">&times;</button>
+    <div class="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 gap-2">
+      <button type="button" id="zoomMindMapOut" class="rounded-full bg-white/10 px-4 py-2 text-lg text-white hover:bg-white/20" aria-label="Zoom out">−</button>
+      <button type="button" id="zoomMindMapIn" class="rounded-full bg-white/10 px-4 py-2 text-lg text-white hover:bg-white/20" aria-label="Zoom in">+</button>
+    </div>
+    <div class="h-full w-full overflow-auto flex items-center justify-center">
+      <img id="mindMapLightboxImage" src="" alt="Chapter Mind Map" class="max-h-full max-w-full object-contain transition-transform duration-150" />
     </div>
   </div>
 
@@ -880,6 +930,9 @@
           title: row.title || row.name || '',
           quickNote: row.quick_note || '',
           formulas: row.formulas || '',
+          mindMap: row.mind_map || '',
+          mindMapUrl: row.mind_map_url || '',
+          importantQa: row.important_qa || '',
           updatedBy: row.updated_by || 'Friend'
         };
       }
@@ -932,6 +985,9 @@
           title: row.title,
           quick_note: row.quickNote || '',
           formulas: row.formulas || '',
+          mind_map: row.mindMap || '',
+          mind_map_url: row.mindMapUrl || '',
+          important_qa: row.importantQa || '',
           updated_by: row.updatedBy || 'Friend'
         };
       }
@@ -1019,6 +1075,17 @@
       if (error) throw error;
       const { data: publicUrlData } = supabase.storage.from('syllabus-files').getPublicUrl(data.path);
       return { url: publicUrlData.publicUrl, fileName };
+    }
+
+    async function uploadMindMapFile(file, chapterId) {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_') || 'mind-map-image';
+      const path = `${chapterId}/${safeName}`;
+      const { data, error } = await supabase.storage
+        .from('mind-maps')
+        .upload(path, file, { contentType: file.type, upsert: true });
+      if (error) throw error;
+      const { data: publicUrlData } = supabase.storage.from('mind-maps').getPublicUrl(data.path);
+      return publicUrlData.publicUrl;
     }
 
     async function applyPendingOperation(operation) {
@@ -1344,12 +1411,18 @@
         const summaryLines = String(chapter.quickNote || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, 3);
         const formulaCount = String(chapter.formulas || '').split(/\r?\n/).filter(line => line.trim()).length;
         const summaryPreview = summaryLines.length ? escapeHtml(summaryLines.join('\n')) : 'No chapter summary yet';
+        const hasMindMap = Boolean(String(chapter.mindMap || '').trim() || String(chapter.mindMapUrl || '').trim());
+        const hasImportantQa = Boolean(String(chapter.importantQa || '').trim());
         return `
         <button type="button" data-edit-chapter="${escapeHtml(chapter.id)}" class="w-full text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-4 hover:border-indigo-300 dark:hover:border-indigo-700 transition">
           <span class="block text-sm font-bold">${escapeHtml(chapter.title)}</span>
           <span class="block text-[10px] text-slate-400 mt-1">${chapter.quickNote || chapter.formulas ? 'Chapter summary available' : 'Add a chapter summary'}</span>
           <span class="block whitespace-pre-line line-clamp-3 text-xs text-slate-500 dark:text-slate-400 mt-1">${summaryPreview}</span>
-          <span class="inline-block text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 rounded-full px-2 py-0.5 mt-2">${formulaCount} formula${formulaCount === 1 ? '' : 's'}</span>
+          <span class="flex flex-wrap items-center gap-1.5 mt-2">
+            <span class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 rounded-full px-2 py-0.5">${formulaCount} formula${formulaCount === 1 ? '' : 's'}</span>
+            ${hasMindMap ? '<span class="text-[10px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 rounded-full px-2 py-0.5">Mind map</span>' : ''}
+            ${hasImportantQa ? '<span class="text-[10px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 rounded-full px-2 py-0.5">Q&amp;A</span>' : ''}
+          </span>
           <span class="block text-[10px] text-slate-400 mt-2">Updated by ${escapeHtml(chapter.updatedBy || 'Friend')}</span>
         </button>
       `;
@@ -1515,6 +1588,188 @@
       textarea.addEventListener('input', () => resizeChapterTextarea(textarea));
     });
 
+    function safeMindMapImageUrl(value = '') {
+      if (typeof value !== 'string') return '';
+      const trimmed = value.trim();
+      if (/^data:image\/[a-z0-9.+-]+(?:;[^,]*)?,[\s\S]+$/i.test(trimmed)) return trimmed;
+      try {
+        const url = new URL(trimmed);
+        return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
+      } catch {
+        return '';
+      }
+    }
+
+    function renderChapterMindMapPreview() {
+      const uploadedUrl = document.getElementById('chapterMindMapUrlInput').value;
+      const mindMapText = document.getElementById('chapterMindMapInput').value;
+      const imageUrl = safeMindMapImageUrl(uploadedUrl) || safeMindMapImageUrl(mindMapText);
+      const preview = document.getElementById('chapterMindMapPreview');
+      const image = document.getElementById('chapterMindMapImage');
+      const clearButton = document.getElementById('clearChapterMindMapUrl');
+      preview.classList.toggle('hidden', !imageUrl);
+      clearButton.classList.toggle('hidden', !uploadedUrl);
+      if (imageUrl) image.src = imageUrl;
+      else image.removeAttribute('src');
+    }
+
+    function parseImportantQa(value) {
+      return String(value || '').trim().split(/\n\s*\n+/).map(block => {
+        let question = '';
+        let answer = '';
+        let current = '';
+        block.split(/\r?\n/).forEach(line => {
+          if (/^\s*Q\s*:/i.test(line)) {
+            question = line.replace(/^\s*Q\s*:/i, '').trim();
+            current = 'question';
+          } else if (/^\s*A\s*:/i.test(line)) {
+            answer = line.replace(/^\s*A\s*:/i, '').trim();
+            current = 'answer';
+          } else if (current === 'question') {
+            question += `${question ? '\n' : ''}${line.trim()}`;
+          } else if (current === 'answer') {
+            answer += `${answer ? '\n' : ''}${line.trim()}`;
+          }
+        });
+        return { question: question.trim(), answer: answer.trim() };
+      }).filter(item => item.question || item.answer);
+    }
+
+    function renderChapterQaReadView() {
+      const container = document.getElementById('chapterQaReadView');
+      const items = parseImportantQa(document.getElementById('chapterImportantQaInput').value);
+      if (!items.length) {
+        container.innerHTML = '<p class="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-5 text-center text-xs text-slate-400">No important Q&amp;A yet. Switch to Edit to add some.</p>';
+        return;
+      }
+      container.innerHTML = items.map(item => `
+        <details class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70">
+          <summary class="cursor-pointer list-none px-3.5 py-3 text-sm font-semibold leading-6">${escapeHtml(item.question || 'Question')}</summary>
+          <p class="whitespace-pre-line border-t border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm leading-6 text-slate-600 dark:text-slate-300">${escapeHtml(item.answer || 'No answer provided.')}</p>
+        </details>
+      `).join('');
+    }
+
+    function setChapterTab(tabName) {
+      document.querySelectorAll('[data-chapter-tab]').forEach(button => {
+        const active = button.dataset.chapterTab === tabName;
+        button.setAttribute('aria-selected', String(active));
+        button.classList.toggle('bg-white', active);
+        button.classList.toggle('dark:bg-slate-700', active);
+        button.classList.toggle('text-indigo-600', active);
+        button.classList.toggle('dark:text-indigo-300', active);
+        button.classList.toggle('shadow-sm', active);
+        button.classList.toggle('font-semibold', active);
+        button.classList.toggle('text-slate-500', !active);
+        button.classList.toggle('dark:text-slate-400', !active);
+        button.classList.toggle('font-medium', !active);
+      });
+      document.querySelectorAll('[data-chapter-panel]').forEach(panel => {
+        panel.classList.toggle('hidden', panel.dataset.chapterPanel !== tabName);
+      });
+      if (tabName === 'important-qa' && !document.getElementById('chapterQaEditView').classList.contains('hidden')) {
+        resizeChapterTextarea(document.getElementById('chapterImportantQaInput'));
+      }
+    }
+
+    function setChapterQaMode(mode) {
+      const isEdit = mode === 'edit';
+      document.getElementById('chapterQaReadView').classList.toggle('hidden', isEdit);
+      document.getElementById('chapterQaEditView').classList.toggle('hidden', !isEdit);
+      document.querySelectorAll('[data-qa-mode]').forEach(button => {
+        const active = button.dataset.qaMode === mode;
+        button.setAttribute('aria-pressed', String(active));
+        button.classList.toggle('bg-white', active);
+        button.classList.toggle('dark:bg-slate-700', active);
+        button.classList.toggle('text-indigo-600', active);
+        button.classList.toggle('dark:text-indigo-300', active);
+        button.classList.toggle('shadow-sm', active);
+        button.classList.toggle('font-semibold', active);
+        button.classList.toggle('text-slate-500', !active);
+        button.classList.toggle('dark:text-slate-400', !active);
+        button.classList.toggle('font-medium', !active);
+      });
+      if (isEdit) resizeChapterTextarea(document.getElementById('chapterImportantQaInput'));
+      else renderChapterQaReadView();
+    }
+
+    document.querySelectorAll('[data-chapter-tab]').forEach(button => {
+      button.addEventListener('click', () => setChapterTab(button.dataset.chapterTab));
+    });
+    document.querySelectorAll('[data-qa-mode]').forEach(button => {
+      button.addEventListener('click', () => setChapterQaMode(button.dataset.qaMode));
+    });
+    document.getElementById('chapterImportantQaInput').addEventListener('input', renderChapterQaReadView);
+    document.getElementById('chapterMindMapInput').addEventListener('input', renderChapterMindMapPreview);
+    document.getElementById('clearChapterMindMapUrl').addEventListener('click', () => {
+      document.getElementById('chapterMindMapUrlInput').value = '';
+      renderChapterMindMapPreview();
+    });
+
+    let mindMapZoom = 1;
+    function setMindMapZoom(value) {
+      mindMapZoom = Math.max(0.5, Math.min(3, value));
+      document.getElementById('mindMapLightboxImage').style.transform = `scale(${mindMapZoom})`;
+    }
+
+    document.getElementById('chapterMindMapImageButton').addEventListener('click', () => {
+      const imageUrl = safeMindMapImageUrl(document.getElementById('chapterMindMapUrlInput').value)
+        || safeMindMapImageUrl(document.getElementById('chapterMindMapInput').value);
+      if (!imageUrl) return;
+      document.getElementById('mindMapLightboxImage').src = imageUrl;
+      setMindMapZoom(1);
+      openModal('mindMapLightbox');
+    });
+    document.getElementById('closeMindMapLightbox').addEventListener('click', () => closeModal('mindMapLightbox'));
+    document.getElementById('zoomMindMapIn').addEventListener('click', () => setMindMapZoom(mindMapZoom + 0.25));
+    document.getElementById('zoomMindMapOut').addEventListener('click', () => setMindMapZoom(mindMapZoom - 0.25));
+    document.getElementById('mindMapLightbox').addEventListener('click', event => {
+      if (event.target.id === 'mindMapLightbox') closeModal('mindMapLightbox');
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !document.getElementById('mindMapLightbox').classList.contains('hidden')) {
+        closeModal('mindMapLightbox');
+      }
+    });
+
+    document.getElementById('chapterMindMapFileInput').addEventListener('change', async event => {
+      const file = event.target.files[0];
+      const status = document.getElementById('chapterMindMapUploadStatus');
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        status.textContent = 'Choose an image file to upload.';
+        status.className = 'mt-2 text-xs text-rose-500';
+        event.target.value = '';
+        return;
+      }
+      if (!supabase || !navigator.onLine) {
+        status.textContent = 'Connect to Supabase to upload. Your mind map notes remain editable.';
+        status.className = 'mt-2 text-xs text-amber-600 dark:text-amber-400';
+        event.target.value = '';
+        return;
+      }
+      const chapterIdInput = document.getElementById('chapterIdInput');
+      if (!chapterIdInput.value) chapterIdInput.value = `c-${crypto.randomUUID()}`;
+      const saveButton = document.querySelector('#chapterForm button[type="submit"]');
+      saveButton.disabled = true;
+      status.textContent = 'Uploading image...';
+      status.className = 'mt-2 text-xs text-slate-500';
+      try {
+        const publicUrl = await uploadMindMapFile(file, chapterIdInput.value);
+        document.getElementById('chapterMindMapUrlInput').value = publicUrl;
+        renderChapterMindMapPreview();
+        status.textContent = 'Image uploaded. Save the chapter to keep it.';
+        status.className = 'mt-2 text-xs text-emerald-600 dark:text-emerald-400';
+      } catch (err) {
+        console.error('Could not upload chapter mind map:', err);
+        status.textContent = 'Upload failed. Check that the public "mind-maps" bucket exists and allows image uploads; your mind map notes remain editable.';
+        status.className = 'mt-2 text-xs text-rose-500';
+      } finally {
+        event.target.value = '';
+        saveButton.disabled = false;
+      }
+    });
+
     window.openChapterModal = (id = null) => {
       if (!state.selectedSubjectId) return;
       const chapter = state.chapters.find(item => item.id === id);
@@ -1523,7 +1778,15 @@
       document.getElementById('chapterTitleInput').value = chapter?.title || '';
       document.getElementById('chapterQuickNoteInput').value = chapter?.quickNote || '';
       document.getElementById('chapterFormulasInput').value = chapter?.formulas || '';
+      document.getElementById('chapterMindMapInput').value = chapter?.mindMap || '';
+      document.getElementById('chapterMindMapUrlInput').value = chapter?.mindMapUrl || '';
+      document.getElementById('chapterImportantQaInput').value = chapter?.importantQa || '';
       document.getElementById('chapterUpdatedByInput').value = chapter?.updatedBy || currentAuthor();
+      document.getElementById('chapterMindMapUploadStatus').classList.add('hidden');
+      renderChapterMindMapPreview();
+      renderChapterQaReadView();
+      setChapterTab('summary');
+      setChapterQaMode('read');
       openModal('chapterModal');
       document.querySelectorAll('.chapter-auto-grow').forEach(resizeChapterTextarea);
     };
@@ -1539,6 +1802,9 @@
         title: document.getElementById('chapterTitleInput').value.trim(),
         quickNote: document.getElementById('chapterQuickNoteInput').value.trim(),
         formulas: document.getElementById('chapterFormulasInput').value.trim(),
+        mindMap: document.getElementById('chapterMindMapInput').value.trim(),
+        mindMapUrl: document.getElementById('chapterMindMapUrlInput').value.trim(),
+        importantQa: document.getElementById('chapterImportantQaInput').value.trim(),
         updatedBy: document.getElementById('chapterUpdatedByInput').value.trim()
       };
       const index = state.chapters.findIndex(item => item.id === chapter.id);
