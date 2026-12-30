@@ -20,8 +20,16 @@ create table if not exists public.chapters (
   title text not null,
   quick_note text not null default '',
   formulas text not null default '',
+  mind_map text not null default '',
+  mind_map_url text not null default '',
+  important_qa text not null default '',
   updated_by text not null default 'Friend'
 );
+
+alter table public.chapters
+  add column if not exists mind_map text not null default '',
+  add column if not exists mind_map_url text not null default '',
+  add column if not exists important_qa text not null default '';
 
 create index if not exists chapters_subject_id_idx on public.chapters(subject_id);
 
@@ -110,6 +118,34 @@ drop policy if exists "Trusted group can delete syllabus files" on storage.objec
 create policy "Trusted group can delete syllabus files"
   on storage.objects for delete to anon, authenticated
   using (bucket_id = 'syllabus-files');
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('mind-maps', 'mind-maps', true, 20971520, array['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/svg+xml'])
+on conflict (id) do update
+set public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Trusted group can read mind maps" on storage.objects;
+create policy "Trusted group can read mind maps"
+  on storage.objects for select to anon, authenticated
+  using (bucket_id = 'mind-maps');
+
+drop policy if exists "Trusted group can upload mind maps" on storage.objects;
+create policy "Trusted group can upload mind maps"
+  on storage.objects for insert to anon, authenticated
+  with check (bucket_id = 'mind-maps');
+
+drop policy if exists "Trusted group can update mind maps" on storage.objects;
+create policy "Trusted group can update mind maps"
+  on storage.objects for update to anon, authenticated
+  using (bucket_id = 'mind-maps')
+  with check (bucket_id = 'mind-maps');
+
+drop policy if exists "Trusted group can delete mind maps" on storage.objects;
+create policy "Trusted group can delete mind maps"
+  on storage.objects for delete to anon, authenticated
+  using (bucket_id = 'mind-maps');
 
 do $$
 declare
